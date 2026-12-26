@@ -50,36 +50,21 @@ const BLOCK_DEFINITIONS = [
   {
     id: '5', label: '5-blok', width: 29.4, depth: 17.4, floors: 5, unitsPerFloor: null,
     brFootprintAreaM2: 485, dimensionsSource: 'visual-BR-area', visualVariantOf: '4', roofHeight: 2.8,
-    rotation: Math.PI / 2, mirrored: true, clusterId: '5-8',
+    rotation: Math.PI / 2, mirrored: true, clusterId: '5-6',
     attach: { to: '6', side: 'left', align: 'minZ' }, pdf: sharedBrPdf, drawings: sharedBrDrawings(),
     description: '4-blokning mirror vizual varianti; BR footprint maydoni 485 m². Width/depth AR o‘lcham sifatida talqin qilinmaydi.',
   },
   {
     id: '6', label: '6-blok', width: 33.7, depth: 25.5, floors: 5, unitsPerFloor: null,
     brFootprintAreaM2: 749, dimensionsSource: 'visual-BR-area', roofHeight: 2.8,
-    rotation: 0, mirrored: false, clusterId: '5-8', pdf: sharedBrPdf, drawings: sharedBrDrawings(),
-    description: '5–8 klasterining katta hajmli shimoliy bog‘lami; 749 m² BR maydoniga mos vizual interpretatsiya, AR gabarit emas.',
-  },
-  {
-    id: '7', label: '7-blok', width: 29.8, depth: 20.4, floors: 5, unitsPerFloor: null,
-    brFootprintAreaM2: 520, dimensionsSource: 'visual-BR-area',
-    rotation: Math.PI / 2, mirrored: false, clusterId: '5-8',
-    attach: { to: '5', side: 'front', align: 'centerX' }, pdf: sharedBrPdf, drawings: sharedBrDrawings(),
-    description: '5-blok qanotining davomi; 520 m² BR maydoniga yaqin vizual hajm. Vertex va width/depth qiymatlari AR emas.',
-  },
-  {
-    id: '8', label: '8-blok', width: 29.4, depth: 17.4, floors: 5, unitsPerFloor: null,
-    brFootprintAreaM2: 485, dimensionsSource: 'visual-BR-area', visualVariantOf: '4', roofHeight: 2.8,
-    brTableFloorCount: 1, floorCountConfirmed: false, visualFloorCount: 5,
-    rotation: -Math.PI / 2, mirrored: true, clusterId: '5-8',
-    attach: { to: '6', side: 'right', align: 'minZ' }, pdf: sharedBrPdf, drawings: sharedBrDrawings(),
-    description: '4-blokning mirror vizual varianti; BR maydoni 485 m². Jadvaldagi 1 qavat yozuvi tasdiqlanmagan, model alohida vizual talqin sifatida 5 qavatli.',
+    rotation: 0, mirrored: false, clusterId: '5-6', pdf: sharedBrPdf, drawings: sharedBrDrawings(),
+    description: '5–6 klasterining katta hajmli shimoliy bog‘lami; 749 m² BR maydoniga mos vizual interpretatsiya, AR gabarit emas.',
   },
 ];
 
 const CLUSTER_DEFINITIONS = [
   { id: '1-4', blockIds: ['1', '2', '3', '4'], anchorId: '1', roadSide: 'left', courtyardWidth: 18, courtyardDepth: 20 },
-  { id: '5-8', blockIds: ['5', '6', '7', '8'], anchorId: '6', roadSide: 'right', courtyardWidth: 26, courtyardDepth: 20 },
+  { id: '5-6', blockIds: ['5', '6'], anchorId: '6', roadSide: 'right', courtyardWidth: 26, courtyardDepth: 20 },
 ];
 
 function planSize(block) {
@@ -239,9 +224,12 @@ export function createResidenceModel() {
     upAxis: 'Y',
     modelPurpose: 'demonstration-visual-not-bim',
     levels: RESIDENCE_LEVELS,
-    dimensionalNote: '1–4 bloklarda AR width/depth saqlanadi; fasad va tom pavilionlari vizual. 5–8 width/depth AR emas: BR footprint maydonlari va aerial kompozitsiya asosidagi vizual interpretatsiya.',
-    layoutDescription: '1–4-bloklar devorlari tegishgan yagona U/L-klaster; 5–8-bloklar ham devorlari tegishgan ikkinchi U/L-klaster. Har ikki guruh bitta uzluksiz foundation va perimeter ichida; 10 m markaziy avto yo‘l umumiy asfalt bilan bir sathda, zebra crossing va shared walkwaylar bilan bog‘langan.',
+    dimensionalNote: '1–4 bloklarda AR width/depth saqlanadi; fasad va tom pavilionlari vizual. 5–6 width/depth AR emas: BR footprint maydonlari va aerial kompozitsiya asosidagi vizual interpretatsiya.',
+    layoutDescription: '1–4-bloklar devorlari tegishgan yagona U/L-klaster; 5–6-bloklar ham devorlari tegishgan ikkinchi klaster. Har ikki guruh bitta uzluksiz foundation va perimeter ichida; 10 m markaziy avto yo‘l umumiy asfalt bilan bir sathda, zebra crossing va shared walkwaylar bilan bog‘langan.',
     visualStyle: 'white-facades-dark-vertical-bays-small-hip-roofs-black-asphalt-landscaped-spines',
+    blockCount: RESIDENCE_BLOCKS.length,
+    groupCount: SITE_LAYOUT.clusters.length,
+    blockIds: RESIDENCE_BLOCKS.map((block) => block.id),
     platformId: 'residence-continuous-platform',
     oneContinuousPlatform: true,
     platformCount: 1,
@@ -255,10 +243,8 @@ export function createResidenceModel() {
     })),
     centralRoad: SITE_LAYOUT.centralRoad,
     visualFloorInterpretation: {
-      blocks: ['5', '6', '7', '8'],
+      blocks: ['5', '6'],
       floors: 5,
-      block8BrTableFloorCount: 1,
-      block8FloorCountConfirmed: false,
     },
   };
 

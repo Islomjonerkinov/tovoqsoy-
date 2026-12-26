@@ -259,6 +259,7 @@ export default function ResidenceChess({ selectedBlockId, onSelectBlock, onOpenS
         <div className="chess-source-totals" aria-label="Inventar ma’lumotlari">
           <span><b>{AR_TOTAL}</b> AR</span>
           <span><b>{BR_TOTAL}</b> BR vizual namuna</span>
+          <span><b>{AR_TOTAL + BR_TOTAL}</b> jami</span>
         </div>
       </header>
 
@@ -278,7 +279,7 @@ export default function ResidenceChess({ selectedBlockId, onSelectBlock, onOpenS
 
       <div className="chess-data-note">
         <Info size={13} />
-        <p><strong>1–4 AR:</strong> blok inventari sonlari hujjat asosida. <strong>5–8 BR:</strong> alohida vizual namuna. Barcha narxlar, {featuredApartment.id} bundan mustasno, namuna.</p>
+        <p><strong>1–4 AR:</strong> blok inventari sonlari hujjat asosida. <strong>5–6 BR:</strong> alohida vizual namuna. Barcha narxlar, {featuredApartment.id} bundan mustasno, namuna.</p>
         <span>{filteredApartments.length} ta ko‘rsatilmoqda</span>
       </div>
 

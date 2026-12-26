@@ -31,10 +31,10 @@ import './residence3D.css';
 
 const SHARED_BR_PDF = assetUrl('/documents/1-albom-BR.pdf');
 const SHARED_BR_MASTERPLAN = assetUrl('/drawings/masterplan.png');
-const BR_FOOTPRINT_AREAS = Object.freeze({ 5: 485, 6: 749, 7: 520, 8: 485 });
+const BR_FOOTPRINT_AREAS = Object.freeze({ 5: 485, 6: 749 });
 const CONNECTED_GROUPS = Object.freeze([
   { id: '1-4', label: '1-guruh', range: '1–4', blockIds: ['1', '2', '3', '4'] },
-  { id: '5-8', label: '2-guruh', range: '5–8', blockIds: ['5', '6', '7', '8'] },
+  { id: '5-6', label: '2-guruh', range: '5–6', blockIds: ['5', '6'] },
 ]);
 
 const REFERENCE_IMAGES = [
@@ -42,7 +42,7 @@ const REFERENCE_IMAGES = [
     src: assetUrl('/images/residence-aerial-hd.jpg'),
     label: 'Aerial',
     title: 'Umumiy me’moriy kompozitsiya',
-    description: '1–4 va 5–8 bloklarning ikki birlashtirilgan guruhi, oralarida avtomobil yo‘li.',
+    description: '1–4 va 5–6 bloklarning ikki birlashtirilgan guruhi, oralarida avtomobil yo‘li.',
   },
   {
     src: assetUrl('/images/residence-exterior.jpg'),
@@ -345,7 +345,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const localToastTimerRef = useRef(null);
   const [status, setStatus] = useState('loading');
   const [errorMessage, setErrorMessage] = useState('');
-  const [selectedId, setSelectedId] = useState(() => RESIDENCE_BLOCKS[0]?.id ?? RESIDENCE_BLOCKS[0]?.blockId ?? null);
+  const [selectedId, setSelectedId] = useState('1');
   const [hoveredId, setHoveredId] = useState(null);
   const [activePreset, setActivePreset] = useState('aerial');
   const [activeTab, setActiveTab] = useState('3d');
@@ -823,7 +823,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   };
 
   const handleCanvasKeyDown = (event) => {
-    const keyboardBlock = /^[1-8]$/.test(event.key)
+    const keyboardBlock = /^[1-6]$/.test(event.key)
       ? RESIDENCE_BLOCKS.find((block) => getBlockNumber(block) === event.key)
       : null;
     if (keyboardBlock) {
@@ -864,7 +864,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const floorCount = hasAr
     ? selectedBlock?.floors ?? selectedBlock?.floorCount ?? 5
     : selectedBlock?.visualFloorCount ?? selectedBlock?.visualFloors ?? selectedBlock?.floors ?? selectedBlock?.floorCount ?? 5;
-  const unconfirmedTableFloorCount = !hasAr && (selectedBlock?.floorCountConfirmed === false || blockNumber === '8')
+  const unconfirmedTableFloorCount = !hasAr && selectedBlock?.floorCountConfirmed === false
     ? selectedBlock?.brTableFloorCount ?? 1
     : null;
   const roofElevation = selectedBlock?.roofElevation ?? selectedBlock?.eaveElevation ?? 16.8;
@@ -879,7 +879,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           <div>
             <span className="r3d-eyebrow">TOVOQSOY RESIDENCE · INTERACTIVE MASTERPLAN</span>
             <h1>Makonni har tomondan kashf eting.</h1>
-            <p>Interaktiv WebGL demonstratsiya · BIM emas · 1–4 AR o‘lcham / 5–8 BR footprint</p>
+            <p>Interaktiv WebGL demonstratsiya · BIM emas · 1–4 AR o‘lcham / 5–6 BR footprint</p>
           </div>
         </div>
         <div className="r3d-header-actions">
@@ -946,7 +946,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             {activeTab === '3d' && status === 'ready' && (
               <>
                 <div className="r3d-stage-topline">
-                  <span className="r3d-scene-label"><Layers size={14} /> 8 BLOK · YAGONA PLATFORMA</span>
+                  <span className="r3d-scene-label"><Layers size={14} /> 6 BLOK · YAGONA PLATFORMA</span>
                   <span className={`r3d-hover-label ${hoveredBlock ? 'is-visible' : ''}`}>
                     {hoveredBlock ? `${getBlockName(hoveredBlock)} · tanlash uchun bosing` : 'Binoni tanlang'}
                   </span>
@@ -956,7 +956,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                     <Fragment key={group.id}>
                       <div className="r3d-building-group" aria-label={`${group.range} bloklar · birlashtirilgan guruh`}>
                         <span className="r3d-building-group-label">{group.label} · {group.range} BIRLASHTIRILGAN</span>
-                        <div className="r3d-building-buttons">
+                        <div className={`r3d-building-buttons r3d-building-buttons--${group.blockIds.length}`}>
                           {RESIDENCE_BLOCKS.filter((block) => group.blockIds.includes(getBlockNumber(block))).map((block) => {
                             const key = getBlockKey(block);
                             const number = getBlockNumber(block);
@@ -1059,12 +1059,12 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             {activeTab === '3d' ? (
               <>
                 <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
-                <span>1–8 blok tanlash · A avto-aylanish · R reset</span>
+                <span>1–6 blok tanlash · A avto-aylanish · R reset</span>
               </>
             ) : activeTab === 'reference' ? (
               <><p><ImageIcon size={14} /> HD me’moriy referenslar</p><span>3 ta ko‘rinish</span></>
             ) : (
-              <><p><Grid3X3 size={14} /> Xonadon ustiga bosing · bloklar 3D maket bilan sinxron</p><span>AR 121 · BR vizual namuna 125</span></>
+              <><p><Grid3X3 size={14} /> Xonadon ustiga bosing · bloklar 3D maket bilan sinxron</p><span>AR 121 · BR 65 · JAMI 186</span></>
             )}
           </footer>
         </div>
@@ -1082,7 +1082,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 : 'BR bosh rejasidagi blok footprint maydoni asosida, bino hajmi va detallari vizual talqin qilingan.')}</p>
               <div className="r3d-selection-layout">
                 <Layers size={14} />
-                <p><strong>{connectedGroup?.range} bloklar · tutash guruh</strong><span>1–4/5–8 tutash guruhlar bitta uzluksiz platformada, orada avto yo‘li va piyoda o‘tishlari.</span></p>
+                <p><strong>{connectedGroup?.range} bloklar · tutash guruh</strong><span>1–4/5–6 tutash guruhlar bitta uzluksiz platformada, orada avto yo‘li va piyoda o‘tishlari.</span></p>
               </div>
               <dl className="r3d-block-stats">
                 <div>
@@ -1126,7 +1126,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           )}
           <div className="r3d-model-note"><Info size={15} /><p><strong>Demonstratsiya · BIM emas</strong>{hasAr
             ? '1–4 bloklarning AR o‘lchamlari hujjatdan. Joylashuv geometriyasi va mayda detallar vizual interpretatsiya.'
-            : '5–8 bloklarda BR footprint maydoni hujjatdan. Qavat soni, gabaritlar va bino detallari vizual talqin.'}</p></div>
+            : '5–6 bloklarda BR footprint maydoni hujjatdan. Qavat soni, gabaritlar va bino detallari vizual talqin.'}</p></div>
         </aside>
       </div>
 

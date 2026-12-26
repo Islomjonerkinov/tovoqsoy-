@@ -477,6 +477,10 @@
   gap: 5px;
 }
 
+.r3d-building-buttons--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .r3d-building-buttons button {
   display: flex;
   min-width: 0;

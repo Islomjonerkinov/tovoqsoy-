@@ -2,7 +2,7 @@ import { featuredApartment } from './apartments';
 import { assetUrl } from '../utils/assets';
 
 export const AR_APARTMENT_COUNTS = Object.freeze({ 1: 27, 2: 32, 3: 27, 4: 35 });
-export const BR_VISUAL_SAMPLE_COUNTS = Object.freeze({ 5: 30, 6: 35, 7: 30, 8: 30 });
+export const BR_VISUAL_SAMPLE_COUNTS = Object.freeze({ 5: 30, 6: 35 });
 export const CHESS_FLOORS = Object.freeze([5, 4, 3, 2, 1]);
 export const CHESS_SECTIONS = Object.freeze(['A', 'B', 'C']);
 
@@ -13,8 +13,6 @@ const FLOOR_COUNTS = Object.freeze({
   4: Object.freeze([7, 7, 7, 7, 7]),
   5: Object.freeze([6, 6, 6, 6, 6]),
   6: Object.freeze([7, 7, 7, 7, 7]),
-  7: Object.freeze([6, 6, 6, 6, 6]),
-  8: Object.freeze([6, 6, 6, 6, 6]),
 });
 
 const STATUS_SEQUENCE = Object.freeze([
@@ -30,7 +28,7 @@ const STATUS_SEQUENCE = Object.freeze([
 const AREA_BY_ROOMS = Object.freeze({ 1: 41.8, 2: 60.6, 3: 82.4 });
 const PRICE_PER_SQUARE_METER = 7300000;
 
-export const CHESS_BLOCKS = Object.freeze(Array.from({ length: 8 }, (_, index) => {
+export const CHESS_BLOCKS = Object.freeze(Array.from({ length: 6 }, (_, index) => {
   const id = String(index + 1);
   const isAr = index < 4;
   return Object.freeze({
