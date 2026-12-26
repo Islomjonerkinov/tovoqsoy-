@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { assetUrl } from '../utils/assets.js';
 import { buildBuilding, buildSite, createModelResources, RESIDENCE_LEVELS } from './buildingParts.js';
 
 const drawingSet = (id) => ({
-  floor1: `/drawings/block-${id}-floor-1.png`,
-  typical: `/drawings/block-${id}-typical.png`,
-  facade: `/drawings/block-${id}-facade.png`,
-  materials: `/drawings/block-${id}-materials.png`,
+  floor1: assetUrl(`/drawings/block-${id}-floor-1.png`),
+  typical: assetUrl(`/drawings/block-${id}-typical.png`),
+  facade: assetUrl(`/drawings/block-${id}-facade.png`),
+  materials: assetUrl(`/drawings/block-${id}-materials.png`),
 });
 
 export const RESIDENCE_BLOCKS = Object.freeze([
@@ -16,7 +17,7 @@ export const RESIDENCE_BLOCKS = Object.freeze([
     depth: 19.6,
     floors: 5,
     unitsPerFloor: 6,
-    pdf: '/documents/1-blok-AR.pdf',
+    pdf: assetUrl('/documents/1-blok-AR.pdf'),
     drawings: drawingSet('1'),
     position: [-28, 0, -19],
     rotation: Math.PI / 2,
@@ -30,7 +31,7 @@ export const RESIDENCE_BLOCKS = Object.freeze([
     depth: 17.4,
     floors: 5,
     unitsPerFloor: 7,
-    pdf: '/documents/2-blok-AR.pdf',
+    pdf: assetUrl('/documents/2-blok-AR.pdf'),
     drawings: drawingSet('2'),
     position: [-28, 0, 19],
     rotation: Math.PI / 2,
@@ -44,7 +45,7 @@ export const RESIDENCE_BLOCKS = Object.freeze([
     depth: 19.6,
     floors: 5,
     unitsPerFloor: 6,
-    pdf: '/documents/3-blok-AR.pdf',
+    pdf: assetUrl('/documents/3-blok-AR.pdf'),
     drawings: drawingSet('3'),
     position: [28, 0, 19],
     rotation: -Math.PI / 2,
@@ -58,7 +59,7 @@ export const RESIDENCE_BLOCKS = Object.freeze([
     depth: 17.4,
     floors: 5,
     unitsPerFloor: 7,
-    pdf: '/documents/4-blok-AR.pdf',
+    pdf: assetUrl('/documents/4-blok-AR.pdf'),
     drawings: drawingSet('4'),
     position: [28, 0, -19],
     rotation: -Math.PI / 2,

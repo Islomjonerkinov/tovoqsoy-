@@ -1,3 +1,5 @@
+import { assetUrl } from '../utils/assets.js';
+
 export const APARTMENT_STATUSES = Object.freeze({
   available: { label: 'Bo‘sh', order: 0 },
   reserved: { label: 'Bron', order: 1 },
@@ -24,7 +26,7 @@ export const featuredApartment = Object.freeze({
   termMonths: 30,
   monthlyPayment: 7937000,
   status: 'sold',
-  plan: '/images/apartment-plan.png',
+  plan: assetUrl('/images/apartment-plan.png'),
   isSample: false,
 });
 
@@ -62,7 +64,7 @@ function createSampleApartment(building, section, sectionIndex, floor, slot) {
     termMonths: 30,
     monthlyPayment: Math.round((price - initialPayment) / 30 / 1000) * 1000,
     status: statusSequence[(floor * 5 + sectionIndex * 3 + slot * 7) % statusSequence.length],
-    plan: '/images/apartment-plan.png',
+    plan: assetUrl('/images/apartment-plan.png'),
     isSample: true,
   };
 }

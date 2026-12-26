@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import apartments, { APARTMENT_STATUSES, featuredApartment, SALES_MANAGER } from '../data/apartments';
 import { addShowroomBooking } from '../data/crmStore';
+import { assetUrl } from '../utils/assets';
 import './showroom.css';
 
 const SHOWROOM_MODE = 'interactive-raster-renders';
@@ -43,21 +44,21 @@ const RENDER_VIEWS = [
     id: 'aerial',
     label: '3D aerial maket',
     eyebrow: 'Aerial · 01',
-    image: '/images/residence-aerial.png',
+    image: assetUrl('/images/residence-aerial.png'),
     description: 'Butun uchastkani ko‘ring va A, B yoki C binosini tanlang.',
   },
   {
     id: 'front',
     label: 'Old fasad',
     eyebrow: 'Front · 02',
-    image: '/images/residence-front.png',
+    image: assetUrl('/images/residence-front.png'),
     description: 'Fasad kompozitsiyasi va kirish qismlarini ko‘ring.',
   },
   {
     id: 'side',
     label: 'Yon tomondan',
     eyebrow: 'Side · 03',
-    image: '/images/residence-side.png',
+    image: assetUrl('/images/residence-side.png'),
     description: 'Bino hajmi va yon fasad ritmini baholang.',
   },
 ];

@@ -38,6 +38,7 @@ import {
 import { SalesReportsPage } from './components/sales/SalesReports';
 import Showroom from './components/Showroom';
 import DemoPage from './components/DemoPage';
+import { assetUrl } from './utils/assets';
 import apartments, { APARTMENT_STATUSES, SALES_MANAGER } from './data/apartments';
 import { clients as initialClients, leads as initialLeads } from './data/salesData';
 import { initialSalesCustomers } from './data/salesOperationsData';
@@ -480,7 +481,7 @@ function AppContent() {
 
       <aside className="shell-sidebar">
         <button type="button" className="shell-brand" onClick={() => navigate('dashboard')} aria-label="TOVOQSOY Residence Reja-Maqsad sahifasi">
-          <img src="/images/residence-logo.png" alt="TOVOQSOY" />
+          <img src={assetUrl('/images/residence-logo.png')} alt="TOVOQSOY" />
           <span><strong>RESIDENCE</strong><small>SOTUV CRM</small></span>
         </button>
 

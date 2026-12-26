@@ -24,23 +24,24 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { createResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
+import { assetUrl } from '../utils/assets';
 import './residence3D.css';
 
 const REFERENCE_IMAGES = [
   {
-    src: '/images/residence-aerial-hd.jpg',
+    src: assetUrl('/images/residence-aerial-hd.jpg'),
     label: 'Aerial',
     title: 'Umumiy me’moriy kompozitsiya',
     description: 'To‘rt blok, landshaftli ichki hovli va yashil atrof-muhit.',
   },
   {
-    src: '/images/residence-exterior.jpg',
+    src: assetUrl('/images/residence-exterior.jpg'),
     label: 'Fasad',
     title: 'Premium fasad detallari',
     description: 'Vertikal oq ramkalar, baland oynalar va to‘q akcentlar.',
   },
   {
-    src: '/images/residence-courtyard.jpg',
+    src: assetUrl('/images/residence-courtyard.jpg'),
     label: 'Hovli',
     title: 'Ichki hovli muhiti',
     description: 'Piyodalar yo‘laklari, yashil maydonlar va dam olish zonalar.',
@@ -86,7 +87,7 @@ function getPdfPath(block, drawings = []) {
   const drawingPdf = drawings.find((drawing) => /\.pdf(?:$|[?#])/i.test(drawing.src));
   if (drawingPdf) return drawingPdf.src;
   const number = getBlockNumber(block);
-  return number ? `/documents/${number}-blok-AR.pdf` : '/documents/bosh-reja.pdf';
+  return number ? assetUrl(`/documents/${number}-blok-AR.pdf`) : assetUrl('/documents/bosh-reja.pdf');
 }
 
 function getBlockDrawings(block) {
@@ -843,7 +844,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
 
             {activeTab === '3d' && status === 'error' && (
               <div className="r3d-webgl-fallback" role="alert">
-                <img src="/images/residence-aerial-hd.jpg" alt="TOVOQSOY Residence umumiy HD aerial renderi" />
+                <img src={assetUrl('/images/residence-aerial-hd.jpg')} alt="TOVOQSOY Residence umumiy HD aerial renderi" />
                 <div className="r3d-fallback-message">
                   <Info size={22} />
                   <div><strong>3D ko‘rinish vaqtincha mavjud emas</strong><p>{errorMessage}</p></div>
