@@ -205,13 +205,51 @@ function getBuildingsBounds(root) {
   return found ? bounds : new THREE.Box3().setFromObject(root);
 }
 
-function getCameraPose(preset, bounds, camera) {
+function getResidentialBounds(root) {
+  const metadata = root?.userData?.residentialBounds ?? root?.userData?.buildingBounds;
+  if (metadata?.isBox3) return metadata.clone();
+  if (!metadata?.min || !metadata?.max) return null;
+  const min = Array.isArray(metadata.min)
+    ? new THREE.Vector3().fromArray(metadata.min)
+    : metadata.min?.isVector3 ? metadata.min.clone() : null;
+  const max = Array.isArray(metadata.max)
+    ? new THREE.Vector3().fromArray(metadata.max)
+    : metadata.max?.isVector3 ? metadata.max.clone() : null;
+  return min && max ? new THREE.Box3(min, max) : null;
+}
+
+function fitBoundsToCamera(bounds, target, offset, camera, padding) {
+  const direction = offset.clone().normalize();
+  const forward = direction.clone().negate();
+  const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+  const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+  const verticalTangent = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const horizontalTangent = verticalTangent * camera.aspect;
+  let distance = 1;
+
+  for (const x of [bounds.min.x, bounds.max.x]) {
+    for (const y of [bounds.min.y, bounds.max.y]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        const point = new THREE.Vector3(x, y, z).sub(target);
+        const projectedWidth = Math.abs(point.dot(right)) / Math.max(horizontalTangent, 0.001);
+        const projectedHeight = Math.abs(point.dot(up)) / Math.max(verticalTangent, 0.001);
+        distance = Math.max(distance, point.dot(direction) + Math.max(projectedWidth, projectedHeight) * padding);
+      }
+    }
+  }
+
+  return direction.multiplyScalar(distance);
+}
+
+function getCameraPose(preset, bounds, camera, heroView) {
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z, 45);
   const target = center.clone();
   target.y = Math.max(4, center.y * 0.65);
   const position = center.clone();
+  const hasHeroPosition = Array.isArray(heroView?.position) && heroView.position.length === 3;
+  const hasHeroTarget = Array.isArray(heroView?.target) && heroView.target.length === 3;
 
   switch (preset) {
     case 'courtyard':
@@ -227,17 +265,18 @@ function getCameraPose(preset, bounds, camera) {
       break;
     case 'aerial':
     default:
-      position.add(new THREE.Vector3(span * 0.62, span * 0.78, span * 0.72));
+      if (hasHeroTarget) target.fromArray(heroView.target);
+      if (hasHeroPosition) position.fromArray(heroView.position);
+      else position.add(new THREE.Vector3(span * 0.62, span * 0.78, span * 0.72));
       break;
   }
 
   const offset = position.sub(target);
   if (camera && preset !== 'courtyard') {
-    const verticalFov = THREE.MathUtils.degToRad(camera.fov);
-    const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-    const limitingFov = Math.max(0.1, Math.min(verticalFov, horizontalFov));
-    const fitDistance = (size.length() / 2 / Math.sin(limitingFov / 2)) * 1.06;
-    if (offset.length() < fitDistance) offset.setLength(fitDistance);
+    const padding = preset === 'aerial'
+      ? THREE.MathUtils.clamp(Number(heroView?.padding) || 1.06, 1.02, 1.12)
+      : 1.04;
+    offset.copy(fitBoundsToCamera(bounds, target, offset, camera, padding));
   }
 
   return { position: target.clone().add(offset), target };
@@ -292,6 +331,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const controlsRef = useRef(null);
   const modelRootRef = useRef(null);
   const boundsRef = useRef(null);
+  const heroViewRef = useRef(null);
   const resizeRef = useRef(null);
   const resumeRenderingRef = useRef(null);
   const cameraTweenRef = useRef(null);
@@ -364,7 +404,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     const controls = controlsRef.current;
     const bounds = boundsRef.current;
     if (!camera || !controls || !bounds) return;
-    const pose = getCameraPose(preset, bounds, camera);
+    const pose = getCameraPose(preset, bounds, camera, heroViewRef.current);
     setActivePreset(preset);
     setAutoRotate(false);
     if (reducedMotionRef.current) {
@@ -508,14 +548,14 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1.04;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color('#c8d4d5');
-      scene.fog = new THREE.Fog('#c8d4d5', 115, 275);
+      scene.background = new THREE.Color('#f3f5f6');
+      scene.fog = new THREE.Fog('#f3f5f6', 150, 340);
       sceneRef.current = scene;
 
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
@@ -535,10 +575,10 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       controls.addEventListener('start', handleControlStart);
       controlsRef.current = controls;
 
-      const hemisphere = new THREE.HemisphereLight(0xf4f8ff, 0x596451, 2.25);
+      const hemisphere = new THREE.HemisphereLight(0xffffff, 0xaeb8b3, 2.1);
       scene.add(hemisphere);
-      const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
-      sun.position.set(-48, 74, 38);
+      const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+      sun.position.set(-42, 76, 48);
       sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048);
       sun.shadow.camera.left = -95;
@@ -550,6 +590,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       sun.shadow.bias = -0.00025;
       sun.shadow.normalBias = 0.025;
       scene.add(sun);
+      const fill = new THREE.DirectionalLight(0xe8f0ff, 0.55);
+      fill.position.set(48, 32, -36);
+      scene.add(fill);
 
       const createdModel = createResidenceModel();
       const root = createdModel?.isObject3D
@@ -558,16 +601,20 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       if (!root?.isObject3D) throw new Error('Residence model did not return a THREE.Object3D root.');
       disposeCreatedModel = typeof createdModel?.dispose === 'function' ? createdModel.dispose : null;
       modelRootRef.current = root;
+      heroViewRef.current = root.userData?.heroView ?? null;
       scene.add(root);
       pickTargets = RESIDENCE_BLOCKS.map((block) => findBlockGroup(root, getBlockKey(block))).filter(Boolean);
 
-      const bounds = getBuildingsBounds(root);
+      const bounds = getResidentialBounds(root) || getBuildingsBounds(root);
       boundsRef.current = bounds;
+      const heroView = heroViewRef.current;
       const modelDiameter = Math.max(bounds.getSize(new THREE.Vector3()).length(), 45);
       controls.maxDistance = Math.max(210, modelDiameter * 4);
-      camera.far = Math.max(600, modelDiameter * 8);
-      scene.fog.near = Math.max(115, modelDiameter * 0.85);
-      scene.fog.far = Math.max(275, modelDiameter * 3.5);
+      if (Number.isFinite(heroView?.fov)) camera.fov = heroView.fov;
+      if (Number.isFinite(heroView?.near)) camera.near = heroView.near;
+      camera.far = Math.max(Number.isFinite(heroView?.far) ? heroView.far : 600, modelDiameter * 8);
+      scene.fog.near = Math.max(150, modelDiameter * 1.4);
+      scene.fog.far = Math.max(340, modelDiameter * 4.5);
       camera.updateProjectionMatrix();
 
       const resize = () => {
@@ -587,7 +634,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       }
       window.addEventListener('resize', resize);
       resize();
-      const initialPose = getCameraPose('aerial', bounds, camera);
+      const initialPose = getCameraPose('aerial', bounds, camera, heroView);
       camera.position.copy(initialPose.position);
       controls.target.copy(initialPose.target);
       controls.update();
@@ -663,6 +710,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       controlsRef.current = null;
       modelRootRef.current = null;
       boundsRef.current = null;
+      heroViewRef.current = null;
       cameraTweenRef.current = null;
       pickTargets = [];
     };
@@ -674,9 +722,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     if (!scene || !root || status !== 'ready' || selectedId === null) return undefined;
     const group = findBlockGroup(root, selectedId);
     if (!group) return undefined;
-    const helper = new THREE.BoxHelper(group, 0xd7b777);
+    const helper = new THREE.BoxHelper(group, 0x15966f);
     helper.material.transparent = true;
-    helper.material.opacity = 0.72;
+    helper.material.opacity = 0.82;
     helper.material.depthTest = false;
     helper.renderOrder = 4;
     scene.add(helper);

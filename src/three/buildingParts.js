@@ -15,30 +15,32 @@ const transform = new THREE.Object3D();
 
 export function createModelResources() {
   const materials = {
-    walls: new THREE.MeshStandardMaterial({ color: '#c8c8c8', roughness: 0.82 }),
-    frame: new THREE.MeshStandardMaterial({ color: '#eeeDE6', roughness: 0.68 }),
-    dark: new THREE.MeshStandardMaterial({ color: '#383e42', roughness: 0.72, metalness: 0.08 }),
-    sill: new THREE.MeshStandardMaterial({ color: '#5e2129', roughness: 0.7 }),
-    roofTrim: new THREE.MeshStandardMaterial({ color: '#006f3d', roughness: 0.58, metalness: 0.12 }),
-    glass: new THREE.MeshStandardMaterial({ color: '#7895a6', roughness: 0.2, metalness: 0.58 }),
-    roof: new THREE.MeshStandardMaterial({ color: '#414a51', roughness: 0.76, flatShading: true }),
+    walls: new THREE.MeshStandardMaterial({ color: '#deded9', roughness: 0.84 }),
+    frame: new THREE.MeshStandardMaterial({ color: '#f4f3ed', roughness: 0.7 }),
+    dark: new THREE.MeshStandardMaterial({ color: '#343b41', roughness: 0.78, metalness: 0.05 }),
+    plinth: new THREE.MeshStandardMaterial({ color: '#292f33', roughness: 0.94 }),
+    stoneJoint: new THREE.MeshStandardMaterial({ color: '#50565a', roughness: 0.96 }),
+    sill: new THREE.MeshStandardMaterial({ color: '#f0efe9', roughness: 0.76 }),
+    roofTrim: new THREE.MeshStandardMaterial({ color: '#d9dad6', roughness: 0.72, metalness: 0.05 }),
+    glass: new THREE.MeshStandardMaterial({ color: '#344b59', roughness: 0.22, metalness: 0.42 }),
+    roof: new THREE.MeshStandardMaterial({ color: '#515861', roughness: 0.8, flatShading: true }),
+    dormer: new THREE.MeshStandardMaterial({ color: '#202830', roughness: 0.6, metalness: 0.16 }),
     railing: new THREE.MeshStandardMaterial({ color: '#252b2e', roughness: 0.5, metalness: 0.5 }),
-    concrete: new THREE.MeshStandardMaterial({ color: '#b8b7af', roughness: 0.94 }),
-    paving: new THREE.MeshStandardMaterial({ color: '#d2cfc3', roughness: 0.95 }),
-    asphalt: new THREE.MeshStandardMaterial({ color: '#3f464a', roughness: 0.96 }),
-    roadLine: new THREE.MeshStandardMaterial({ color: '#e7e4d8', roughness: 0.9 }),
-    grass: new THREE.MeshStandardMaterial({ color: '#668452', roughness: 1 }),
-    lawn: new THREE.MeshStandardMaterial({ color: '#78975e', roughness: 1 }),
-    earth: new THREE.MeshStandardMaterial({ color: '#8b8878', roughness: 1 }),
-    context: new THREE.MeshStandardMaterial({ color: '#aaa9a1', roughness: 1 }),
+    concrete: new THREE.MeshStandardMaterial({ color: '#b9bbb7', roughness: 0.94 }),
+    paving: new THREE.MeshStandardMaterial({ color: '#c9c8c1', roughness: 0.95 }),
+    siteBase: new THREE.MeshStandardMaterial({ color: '#f7f8f6', roughness: 1 }),
+    asphalt: new THREE.MeshStandardMaterial({ color: '#171b1e', roughness: 0.97 }),
+    roadLine: new THREE.MeshStandardMaterial({ color: '#eceee9', roughness: 0.9 }),
+    grass: new THREE.MeshStandardMaterial({ color: '#47643a', roughness: 1 }),
+    lawn: new THREE.MeshStandardMaterial({ color: '#587744', roughness: 1 }),
     wood: new THREE.MeshStandardMaterial({ color: '#765338', roughness: 0.88 }),
     trunk: new THREE.MeshStandardMaterial({ color: '#62503b', roughness: 1 }),
-    leaves: new THREE.MeshStandardMaterial({ color: '#526f45', roughness: 1, flatShading: true }),
-    leavesLight: new THREE.MeshStandardMaterial({ color: '#708955', roughness: 1, flatShading: true }),
-    rubberRed: new THREE.MeshStandardMaterial({ color: '#a95648', roughness: 0.94 }),
-    rubberBlue: new THREE.MeshStandardMaterial({ color: '#568b96', roughness: 0.94 }),
+    leaves: new THREE.MeshStandardMaterial({ color: '#42643b', roughness: 1, flatShading: true }),
+    leavesLight: new THREE.MeshStandardMaterial({ color: '#65814c', roughness: 1, flatShading: true }),
+    rubberRed: new THREE.MeshStandardMaterial({ color: '#a94e43', roughness: 0.94 }),
+    rubberBlue: new THREE.MeshStandardMaterial({ color: '#398399', roughness: 0.94 }),
     playYellow: new THREE.MeshStandardMaterial({ color: '#d5a73d', roughness: 0.72 }),
-    tire: new THREE.MeshStandardMaterial({ color: '#1d2021', roughness: 0.9 }),
+    tire: new THREE.MeshStandardMaterial({ color: '#15191b', roughness: 0.9 }),
     carRed: new THREE.MeshStandardMaterial({ color: '#943f3b', roughness: 0.36, metalness: 0.36 }),
     carPearl: new THREE.MeshStandardMaterial({ color: '#e4e2d9', roughness: 0.32, metalness: 0.3 }),
     carSilver: new THREE.MeshStandardMaterial({ color: '#929a9d', roughness: 0.3, metalness: 0.55 }),
@@ -86,7 +88,7 @@ export class BoxBatch {
       matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
       mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.castShadow = !['glass', 'roadLine', 'asphalt', 'grass', 'lawn', 'earth'].includes(materialKey);
+      mesh.castShadow = !['glass', 'roadLine', 'asphalt', 'grass', 'lawn', 'siteBase'].includes(materialKey);
       mesh.receiveShadow = true;
       mesh.userData.type = blockId ? 'building-part' : 'site-part';
       if (blockId) {
@@ -106,16 +108,9 @@ export class BoxBatch {
 export function createFootprint(width, depth, mirrored = false) {
   const w = width / 2;
   const d = depth / 2;
-  const wing = Math.max(4.4, width * 0.18);
-  const points = [
-    [-w, -d], [w, -d], [w, d - 4.6], [w - wing, d - 4.6],
-    [w - wing, d], [w - wing - 4.5, d], [w - wing - 4.5, d - 2.8],
-    [-w + wing, d - 2.8], [-w + wing, d], [-w, d],
-    [-w, d - 5.8], [-w + 2.2, d - 5.8], [-w + 2.2, -d + 4.2],
-    [-w, -d + 4.2],
-  ];
-  const result = mirrored ? points.map(([x, z]) => [-x, z]).reverse() : points;
-  result.userData = 'CAD vertexlari berilmagan: notch konturlari AR gabaritlar ichidagi vizual interpretatsiya.';
+  const points = [[-w, -d], [w, -d], [w, d], [-w, d]];
+  const result = mirrored ? [...points].reverse() : points;
+  result.userData = 'Gabaritlar saqlangan to‘g‘ri burchakli vizual kontur; bino ichki reja vertexlari BIM emas.';
   return result;
 }
 
@@ -203,9 +198,14 @@ function addWindow(batch, edge, along, centerY, height, bayWidth, balcony) {
 }
 
 function hipRoofGeometry(width, depth, height) {
+  if (depth > width) {
+    const geometry = hipRoofGeometry(depth, width, height);
+    geometry.rotateY(Math.PI / 2);
+    return geometry;
+  }
   const w = width / 2;
   const d = depth / 2;
-  const ridge = Math.max(0.4, width - depth) / 2;
+  const ridge = Math.max(0.16, width - depth) / 2;
   const positions = new Float32Array([
     -w, 0, -d, w, 0, -d, w, 0, d, -w, 0, d,
     -ridge, height, 0, ridge, height, 0,
@@ -224,27 +224,90 @@ function hipRoofGeometry(width, depth, height) {
   return geometry;
 }
 
-function addRoof(group, batch, resources, block) {
-  const overhangWidth = block.width + 0.9;
-  const overhangDepth = block.depth + 0.9;
-  const roofHeight = block.roofHeight ?? (block.id === '2' || block.id === '4' ? 2.8 : 2.55);
-  const roof = new THREE.Mesh(
-    hipRoofGeometry(overhangWidth, overhangDepth, roofHeight),
-    resources.materials.roof,
-  );
-  roof.name = `building-${block.id}-hip-roof`;
-  roof.position.y = RESIDENCE_LEVELS.roof + 0.05;
-  roof.castShadow = true;
-  roof.receiveShadow = true;
-  roof.userData = { type: 'building-part', blockId: block.id, selectable: true, roofType: 'visual-hip' };
-  group.add(roof);
+function addRoofSkylights(batch, module) {
+  const endRun = Math.min(module.width, module.depth) / 2;
+  const slope = Math.atan2(module.height, endRun);
+  const panelWidth = Math.min(2.15, module.width * 0.27);
+  const panelDepth = Math.min(1.85, endRun * 0.52);
+  const offset = endRun * 0.52;
+  const sides = module.width > 12 ? [-1, 1] : [1];
+  sides.forEach((side) => {
+    const z = module.z + side * (module.depth / 2 - offset);
+    const y = RESIDENCE_LEVELS.roof + 0.1 + module.height * 0.52;
+    batch.add(
+      'dormer',
+      module.x,
+      y,
+      z,
+      panelWidth,
+      0.11,
+      panelDepth,
+      [side * slope, 0, 0],
+    );
+  });
+  return sides.length;
+}
 
-  const y = RESIDENCE_LEVELS.roof + 0.06;
-  batch.add('roofTrim', 0, y, -overhangDepth / 2, overhangWidth, 0.12, 0.12);
-  batch.add('roofTrim', 0, y, overhangDepth / 2, overhangWidth, 0.12, 0.12);
-  batch.add('roofTrim', -overhangWidth / 2, y, 0, 0.12, 0.12, overhangDepth);
-  batch.add('roofTrim', overhangWidth / 2, y, 0, 0.12, 0.12, overhangDepth);
-  batch.add('roof', 0, RESIDENCE_LEVELS.roof + roofHeight + 0.07, 0, Math.max(0.4, block.width - block.depth), 0.12, 0.16);
+function addRoof(group, batch, resources, block) {
+  const columns = 2;
+  const rows = 2;
+  const roofBase = RESIDENCE_LEVELS.roof + 0.08;
+  const modules = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const width = block.width / columns - 0.18;
+      const depth = block.depth / rows - 0.18;
+      const height = Math.min(block.roofHeight ?? 2.15, Math.min(width, depth) * 0.2, 2.2);
+      const module = {
+        index: row * columns + column,
+        x: -block.width / 2 + (column + 0.5) * (block.width / columns),
+        z: -block.depth / 2 + (row + 0.5) * (block.depth / rows),
+        width,
+        depth,
+        height,
+      };
+      const roof = new THREE.Mesh(
+        hipRoofGeometry(width, depth, height),
+        resources.materials.roof,
+      );
+      roof.name = `building-${block.id}-hip-roof-module-${module.index + 1}`;
+      roof.position.set(module.x, roofBase, module.z);
+      roof.castShadow = true;
+      roof.receiveShadow = true;
+      roof.userData = {
+        type: 'building-part',
+        blockId: block.id,
+        selectable: true,
+        roofType: 'small-hip-module',
+        roofModuleIndex: module.index + 1,
+        roofModuleCount: columns * rows,
+        width,
+        depth,
+        height,
+      };
+      group.add(roof);
+
+      const y = roofBase + 0.015;
+      batch.add('roofTrim', module.x, y, module.z - depth / 2, width, 0.12, 0.11);
+      batch.add('roofTrim', module.x, y, module.z + depth / 2, width, 0.12, 0.11);
+      batch.add('roofTrim', module.x - width / 2, y, module.z, 0.11, 0.12, depth);
+      batch.add('roofTrim', module.x + width / 2, y, module.z, 0.11, 0.12, depth);
+      const ridgeLength = Math.max(0.16, Math.abs(width - depth) - 0.08);
+      batch.add(
+        'roof',
+        module.x,
+        roofBase + height + 0.025,
+        module.z,
+        width >= depth ? ridgeLength : 0.12,
+        0.08,
+        depth > width ? ridgeLength : 0.12,
+      );
+      const skylightCount = addRoofSkylights(batch, module);
+      roof.userData.skylightCount = skylightCount;
+      modules.push({ ...module, skylightCount });
+    }
+  }
+  return modules;
 }
 
 function addEntrance(batch, edge) {
@@ -331,7 +394,7 @@ export function buildBuilding(block, resources) {
   };
 
   const points = createFootprint(block.width, block.depth, block.mirrored);
-  const plinth = new THREE.Mesh(prismGeometry(points, RESIDENCE_LEVELS.groundFloor), resources.materials.dark);
+  const plinth = new THREE.Mesh(prismGeometry(points, RESIDENCE_LEVELS.groundFloor), resources.materials.plinth);
   plinth.name = `building-${block.id}-plinth`;
   plinth.castShadow = true;
   plinth.receiveShadow = true;
@@ -356,24 +419,38 @@ export function buildBuilding(block, resources) {
     if (edge.nz > 0.9 && (!entranceEdge || edge.length > entranceEdge.length)) entranceEdge = edge;
   });
 
-  eachEdge(points, (edge, edgeIndex) => {
+  eachEdge(points, (edge) => {
     for (const level of FACADE_BANDS) {
-      facadeBox(batch, 'frame', edge, edge.length / 2, level, 0.07, edge.length + 0.025, 0.105, 0.14);
+      facadeBox(batch, 'frame', edge, edge.length / 2, level, 0.07, edge.length + 0.025, 0.095, 0.14);
+    }
+    for (const level of [0.3, 0.6, 0.86]) {
+      facadeBox(batch, 'stoneJoint', edge, edge.length / 2, level, 0.045, edge.length, 0.026, 0.07);
+    }
+    for (let along = 1.65; along < edge.length; along += 1.8) {
+      facadeBox(batch, 'stoneJoint', edge, along, 0.45, 0.05, 0.026, 0.79, 0.075);
     }
     facadeBox(batch, 'frame', edge, edge.length / 2, 16.47, 0.11, edge.length + 0.08, 0.16, 0.23);
     facadeBox(batch, 'frame', edge, edge.length / 2, 16.64, 0.16, edge.length + 0.14, 0.15, 0.34);
     facadeBox(batch, 'dark', edge, edge.length / 2, 16.78, 0.13, edge.length + 0.12, 0.1, 0.28);
 
-    const columns = Math.max(1, Math.floor((edge.length - 0.35) / 2.65));
+    const columns = Math.max(1, Math.round((edge.length - 0.35) / 2.8));
     const bayWidth = edge.length / columns;
     for (let column = 0; column < columns; column += 1) {
       const along = (column + 0.5) * bayWidth;
-      const hasDarkCladding = (column + edgeIndex) % 3 === 1 && bayWidth > 2;
-      if (hasDarkCladding) {
-        facadeBox(batch, 'dark', edge, along, 8.69, 0.055, Math.min(2.05, bayWidth * 0.72), 15.25, 0.11);
-        for (const side of [-1, 1]) {
-          facadeBox(batch, 'frame', edge, along + side * Math.min(1.14, bayWidth * 0.4), 8.69, 0.145, 0.18, 15.45, 0.18);
-        }
+      const claddingWidth = Math.min(1.92, bayWidth * 0.68);
+      facadeBox(batch, 'dark', edge, along, 8.7, 0.055, claddingWidth, 14.85, 0.11);
+      for (const side of [-1, 1]) {
+        facadeBox(
+          batch,
+          'frame',
+          edge,
+          along + side * (claddingWidth / 2 + 0.11),
+          8.7,
+          0.145,
+          0.18,
+          15.15,
+          0.18,
+        );
       }
       RESIDENCE_LEVELS.floorBases.forEach((floorBase, floorIndex) => {
         const isEntrance = edge === entranceEdge && floorIndex === 0 && Math.abs(along - edge.length / 2) < 1.55;
@@ -385,8 +462,8 @@ export function buildBuilding(block, resources) {
       });
     }
     if (edge.length > 1.4) {
-      facadeBox(batch, 'frame', edge, 0.06, 8.82, 0.15, 0.28, 15.95, 0.28);
-      facadeBox(batch, 'frame', edge, edge.length - 0.06, 8.82, 0.15, 0.28, 15.95, 0.28);
+      facadeBox(batch, 'frame', edge, 0.06, 8.82, 0.15, 0.32, 15.95, 0.28);
+      facadeBox(batch, 'frame', edge, edge.length - 0.06, 8.82, 0.15, 0.32, 15.95, 0.28);
     }
   });
 
@@ -394,7 +471,17 @@ export function buildBuilding(block, resources) {
     addEntrance(batch, entranceEdge);
     addBlockLabel(group, resources, block, entranceEdge);
   }
-  addRoof(group, batch, resources, block);
+  const roofModules = addRoof(group, batch, resources, block);
+  group.userData.roofType = 'repeated-small-hip-modules';
+  group.userData.roofModuleCount = roofModules.length;
+  group.userData.roofModules = roofModules.map((module) => ({
+    index: module.index + 1,
+    width: module.width,
+    depth: module.depth,
+    height: module.height,
+    skylightCount: module.skylightCount,
+  }));
+  group.userData.skylightCount = roofModules.reduce((total, module) => total + module.skylightCount, 0);
   batch.flush(`building-${block.id}`, block.id);
   return group;
 }
@@ -457,11 +544,15 @@ function addCars(batch, group, resources, carPositions) {
   const wheelMatrices = [];
   carPositions.forEach(({ x, z, rotation, color }, index) => {
     const carColor = color || CAR_COLORS[index % CAR_COLORS.length];
+    const cabinX = x - Math.sin(rotation) * 0.12;
+    const cabinZ = z - Math.cos(rotation) * 0.12;
+    const frontX = x + Math.sin(rotation) * 2.04;
+    const frontZ = z + Math.cos(rotation) * 2.04;
     batch.add('tire', x, 0.34, z, 1.62, 0.25, 3.45, rotation);
     batch.add(carColor, x, 0.62, z, 1.78, 0.55, 4.05, rotation);
-    batch.add('glass', x, 1.04, z - 0.12, 1.53, 0.55, 2.1, rotation);
-    batch.add(carColor, x, 1.35, z - 0.12, 1.48, 0.09, 1.82, rotation);
-    batch.add('frame', x, 0.64, z + 2.04, 1.25, 0.13, 0.045, rotation);
+    batch.add('glass', cabinX, 1.04, cabinZ, 1.53, 0.55, 2.1, rotation);
+    batch.add(carColor, cabinX, 1.35, cabinZ, 1.48, 0.09, 1.82, rotation);
+    batch.add('frame', frontX, 0.64, frontZ, 1.25, 0.13, 0.045, rotation);
     for (const wx of [-0.91, 0.91]) {
       for (const wz of [-1.32, 1.32]) {
         const rotatedX = wx * Math.cos(rotation) + wz * Math.sin(rotation);
@@ -487,20 +578,15 @@ function addCars(batch, group, resources, carPositions) {
 
 function addTrees(group, resources, site, clusters) {
   const positions = [];
-  for (let z = site.minZ + 15; z <= site.maxZ - 15; z += 10) {
-    positions.push([site.minX + 11, z], [site.maxX - 11, z]);
+  for (let z = site.minZ + 10; z <= site.maxZ - 9; z += 11) {
+    positions.push([site.minX + 2.1, z], [site.maxX - 2.1, z]);
+    positions.push([-7.35, z], [7.35, z]);
   }
-  for (let x = site.minX + 14; x <= site.maxX - 14; x += 11) {
-    if (Math.abs(x) > 10) positions.push([x, site.minZ + 12]);
-  }
-  positions.push([-7.4, site.minZ + 17], [7.4, site.minZ + 17]);
-  clusters.forEach(({ courtyard }) => {
-    for (const side of [-1, 1]) {
-      positions.push([
-        courtyard.x + side * (courtyard.width / 2 - 1.2),
-        courtyard.minZ + 4.2,
-      ]);
-    }
+   clusters.forEach(({ courtyard }) => {
+    positions.push(
+      [courtyard.x - 2.25, courtyard.minZ + 10.2],
+      [courtyard.x + 2.25, courtyard.minZ + 11.6],
+    );
   });
 
   const random = seededRandom(1701);
@@ -508,19 +594,19 @@ function addTrees(group, resources, site, clusters) {
   const lowerCrown = new THREE.InstancedMesh(resources.treeCrown, resources.materials.leaves, positions.length);
   const upperCrown = new THREE.InstancedMesh(resources.treeCrown, resources.materials.leavesLight, positions.length);
   positions.forEach(([x, z], index) => {
-    const scale = 0.82 + random() * 0.38;
+    const scale = 0.76 + random() * 0.34;
     const angle = random() * Math.PI;
     transform.position.set(x, 1.55 * scale, z);
     transform.rotation.set(0, angle, 0);
-    transform.scale.set(0.38 * scale, 3.1 * scale, 0.38 * scale);
+    transform.scale.set(0.34 * scale, 3.1 * scale, 0.34 * scale);
     transform.updateMatrix();
     trunk.setMatrixAt(index, transform.matrix);
-    transform.position.set(x, 4.05 * scale, z);
-    transform.scale.set(1.75 * scale, 2.25 * scale, 1.65 * scale);
+    transform.position.set(x, 3.9 * scale, z);
+    transform.scale.set(1.55 * scale, 2.15 * scale, 1.48 * scale);
     transform.updateMatrix();
     lowerCrown.setMatrixAt(index, transform.matrix);
-    transform.position.set(x + 0.35 * scale, 5.65 * scale, z - 0.18 * scale);
-    transform.scale.set(1.3 * scale, 1.65 * scale, 1.25 * scale);
+    transform.position.set(x + 0.28 * scale, 5.35 * scale, z - 0.15 * scale);
+    transform.scale.set(1.18 * scale, 1.55 * scale, 1.14 * scale);
     transform.updateMatrix();
     upperCrown.setMatrixAt(index, transform.matrix);
   });
@@ -530,32 +616,59 @@ function addTrees(group, resources, site, clusters) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.userData = { type: 'site-part', role: 'landscape-tree' };
     mesh.computeBoundingBox();
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
 }
 
+function addShrubs(group, resources, clusters) {
+  const positions = [];
+  clusters.forEach(({ courtyard }) => {
+    const spineWidth = Math.min(7.2, courtyard.width * 0.44);
+    for (const side of [-1, 1]) {
+      for (let z = courtyard.minZ + 8.6; z <= courtyard.maxZ - 6.4; z += 1.65) {
+        positions.push([courtyard.x + side * (spineWidth / 2 - 0.42), z]);
+      }
+    }
+  });
+  const shrubs = new THREE.InstancedMesh(resources.treeCrown, resources.materials.leaves, positions.length);
+  const random = seededRandom(811);
+  positions.forEach(([x, z], index) => {
+    const scale = 0.44 + random() * 0.16;
+    transform.position.set(x, scale * 0.72 + 0.18, z);
+    transform.rotation.set(0, random() * Math.PI, 0);
+    transform.scale.set(scale, scale * 0.78, scale);
+    transform.updateMatrix();
+    shrubs.setMatrixAt(index, transform.matrix);
+  });
+  shrubs.name = 'site-pedestrian-spine-shrubs';
+  shrubs.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  shrubs.instanceMatrix.needsUpdate = true;
+  shrubs.castShadow = true;
+  shrubs.receiveShadow = true;
+  shrubs.userData = { type: 'site-part', role: 'landscape-shrub' };
+  shrubs.computeBoundingBox();
+  shrubs.computeBoundingSphere();
+  group.add(shrubs);
+}
+
 function addPerimeter(batch, site) {
-  const minX = site.minX + 1;
-  const maxX = site.maxX - 1;
-  const minZ = site.minZ + 1;
-  const maxZ = site.maxZ - 1;
+  const minX = site.minX + 0.45;
+  const maxX = site.maxX - 0.45;
+  const minZ = site.minZ + 0.45;
+  const maxZ = site.maxZ - 0.45;
   const centerZ = (minZ + maxZ) / 2;
   const depth = maxZ - minZ;
   for (const x of [minX, maxX]) {
-    batch.add('concrete', x, 0.43, centerZ, 0.28, 0.85, depth);
-    batch.add('railing', x, 1.02, centerZ, 0.08, 0.08, depth);
+    batch.add('concrete', x, 0.13, centerZ, 0.22, 0.25, depth);
   }
   for (const z of [minZ, maxZ]) {
-    for (const [start, end] of [[minX, -5.8], [5.8, maxX]]) {
-      batch.add('concrete', (start + end) / 2, 0.43, z, end - start, 0.85, 0.28);
-      batch.add('railing', (start + end) / 2, 1.02, z, end - start, 0.08, 0.08);
+    for (const [start, end] of [[minX, -5.55], [5.55, maxX]]) {
+      batch.add('concrete', (start + end) / 2, 0.13, z, end - start, 0.25, 0.22);
     }
-    for (const x of [-5.8, 5.8]) batch.add('dark', x, 0.9, z, 0.55, 1.8, 0.55);
-  }
-  for (let z = minZ + 3; z <= maxZ - 3; z += 8) {
-    for (const x of [minX, maxX]) batch.add('dark', x, 0.75, z, 0.46, 1.5, 0.46);
+    for (const x of [-5.65, 5.65]) batch.add('dark', x, 0.6, z, 0.34, 1.2, 0.34);
   }
 }
 
@@ -577,34 +690,36 @@ function buildCentralRoad(resources, layout) {
   const batch = new BoxBatch(group, resources);
   const centerZ = (centralRoad.minZ + centralRoad.maxZ) / 2;
   const length = centralRoad.maxZ - centralRoad.minZ;
-  batch.add('asphalt', 0, 0.035, centerZ, centralRoad.width, 0.13, length);
+  batch.add('asphalt', 0, 0.055, centerZ, centralRoad.width, 0.12, length);
   for (let z = centralRoad.minZ + 3; z <= centralRoad.maxZ - 3; z += 6) {
-    batch.add('roadLine', 0, 0.115, z, 0.12, 0.025, 2.8);
+    batch.add('roadLine', 0, 0.13, z, 0.12, 0.025, 2.8);
   }
-  const kerbMinZ = site.minZ + 10;
-  const kerbMaxZ = site.maxZ - 10;
+  const kerbMinZ = site.minZ + 2.5;
+  const kerbMaxZ = site.maxZ - 2.5;
   const kerbLength = kerbMaxZ - kerbMinZ;
   const kerbCenterZ = (kerbMinZ + kerbMaxZ) / 2;
   for (const side of [-1, 1]) {
     batch.add('concrete', side * 5.15, 0.17, kerbCenterZ, 0.3, 0.3, kerbLength);
     batch.add('paving', side * 6.45, 0.09, kerbCenterZ, 2.2, 0.16, kerbLength);
-    batch.add('roadLine', side * 4.55, 0.115, kerbCenterZ, 0.08, 0.025, kerbLength);
+    batch.add('roadLine', side * 4.55, 0.13, kerbCenterZ, 0.08, 0.025, kerbLength);
   }
   batch.flush('central-road');
   return group;
 }
 
-function addParkingLot(batch, carPositions, x, z, colorOffset) {
-  const columns = 8;
+function addParkingLot(batch, carPositions, x, z, colorOffset, columns = 8) {
   const spacing = 2.7;
   const width = columns * spacing + 0.6;
   const left = x - columns * spacing / 2;
-  batch.add('asphalt', x, 0.08, z, width, 0.12, 6.4);
+  batch.add('asphalt', x, 0.055, z, width, 0.12, 6.4);
   for (let column = 0; column <= columns; column += 1) {
-    batch.add('roadLine', left + column * spacing, 0.16, z, 0.065, 0.025, 5.5);
+    batch.add('roadLine', left + column * spacing, 0.13, z, 0.065, 0.025, 5.5);
   }
-  batch.add('roadLine', x, 0.16, z + 2.75, columns * spacing, 0.025, 0.065);
+  for (const side of [-1, 1]) {
+    batch.add('roadLine', x, 0.13, z + side * 2.75, columns * spacing, 0.025, 0.065);
+  }
   for (let column = 0; column < columns; column += 1) {
+    if ((column + colorOffset) % 3 === 1) continue;
     carPositions.push({
       x: left + (column + 0.5) * spacing,
       z,
@@ -612,27 +727,59 @@ function addParkingLot(batch, carPositions, x, z, colorOffset) {
       color: CAR_COLORS[(column + colorOffset) % CAR_COLORS.length],
     });
   }
+  return columns;
 }
 
-function addCourtyards(batch, group, resources, clusters) {
+function addCourtyardParkingRow(batch, carPositions, courtyard, side, colorOffset) {
+  const spineWidth = Math.min(7.2, courtyard.width * 0.44);
+  const bayWidth = Math.min(5.5, (courtyard.width - spineWidth) / 2);
+  const x = courtyard.x + side * (spineWidth / 2 + bayWidth / 2);
+  const slots = Math.max(4, Math.floor((courtyard.depth - 1.4) / 2.65));
+  const spacing = (courtyard.depth - 1.4) / slots;
+  const startZ = courtyard.minZ + 0.7;
+  for (let slot = 0; slot <= slots; slot += 1) {
+    batch.add('roadLine', x, 0.13, startZ + slot * spacing, bayWidth - 0.2, 0.025, 0.065);
+  }
+  batch.add('roadLine', x + side * (bayWidth / 2 - 0.1), 0.13, courtyard.z, 0.065, 0.025, courtyard.depth - 1.4);
+  for (let slot = 0; slot < slots; slot += 1) {
+    if ((slot + colorOffset + (side > 0 ? 1 : 0)) % 3 === 1) continue;
+    carPositions.push({
+      x,
+      z: startZ + (slot + 0.5) * spacing,
+      rotation: side * Math.PI / 2,
+      color: CAR_COLORS[(slot + colorOffset) % CAR_COLORS.length],
+    });
+  }
+  return slots;
+}
+
+function addCourtyards(batch, group, resources, clusters, carPositions) {
   const gazeboPositions = [];
+  const landscapeSpines = [];
+  let parkingSpaces = 0;
   clusters.forEach(({ courtyard }, index) => {
     const { x, z, width, depth, minZ, maxZ } = courtyard;
-    batch.add('lawn', x, 0.12, z, width, 0.16, depth);
+    const spineWidth = Math.min(7.2, width * 0.44);
+    batch.add('lawn', x, 0.12, z, spineWidth, 0.18, depth);
     for (const side of [-1, 1]) {
-      batch.add('paving', x + side * width / 2, 0.18, z, 1.0, 0.16, depth + 1);
-      batch.add('paving', x, 0.18, z + side * depth / 2, width + 1, 0.16, 1.0);
+      batch.add('paving', x + side * spineWidth / 2, 0.17, z, 0.72, 0.16, depth + 0.4);
+      parkingSpaces += addCourtyardParkingRow(batch, carPositions, courtyard, side, index * 2);
     }
-    batch.add('paving', x, 0.2, z, 1.35, 0.16, depth);
-    batch.add('paving', x, 0.2, z, width, 0.16, 1.35);
+    for (const side of [-1, 1]) {
+      batch.add('paving', x, 0.17, z + side * depth / 2, spineWidth + 0.8, 0.16, 0.72);
+    }
+    batch.add('paving', x, 0.18, z, 1.15, 0.16, depth);
+    batch.add('paving', x, 0.18, minZ + 10.4, spineWidth, 0.16, 1.05);
     addPlayground(batch, x, minZ + 4.5, index);
+    const gazeboZ = maxZ - 3.3;
+    addGazebo(batch, x, gazeboZ);
+    gazeboPositions.push([x, gazeboZ]);
     for (const side of [-1, 1]) {
-      const gazeboX = x + side * (width / 2 - 3);
-      const gazeboZ = maxZ - 4;
-      addGazebo(batch, gazeboX, gazeboZ);
-      gazeboPositions.push([gazeboX, gazeboZ]);
-      batch.add('wood', x + side * (width / 2 - 1.8), 0.58, z, 0.52, 0.16, 2.35);
+      batch.add('wood', x + side * 2.55, 0.58, minZ + 10.4, 0.48, 0.16, 2.1);
+      batch.add('dark', x + side * 2.55, 0.35, minZ + 9.65, 0.32, 0.55, 0.12);
+      batch.add('dark', x + side * 2.55, 0.35, minZ + 11.15, 0.32, 0.55, 0.12);
     }
+    landscapeSpines.push({ x, z, width: spineWidth, depth, role: 'central-landscaped-pedestrian-spine' });
   });
   const gazeboRoofs = new THREE.InstancedMesh(resources.gazeboRoof, resources.materials.roof, gazeboPositions.length);
   gazeboPositions.forEach(([x, z], index) => {
@@ -646,78 +793,75 @@ function addCourtyards(batch, group, resources, clusters) {
   gazeboRoofs.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   gazeboRoofs.instanceMatrix.needsUpdate = true;
   gazeboRoofs.castShadow = true;
+  gazeboRoofs.userData = { type: 'site-part', role: 'gazebo-roof' };
   gazeboRoofs.computeBoundingBox();
   gazeboRoofs.computeBoundingSphere();
   group.add(gazeboRoofs);
+  return { parkingSpaces, gazeboCount: gazeboPositions.length, landscapeSpines };
 }
 
 export function buildSite(resources, layout) {
-  const { site, clusters, centralRoad } = layout;
+  const { site, clusters, centralRoad, blocks } = layout;
   const group = new THREE.Group();
   group.name = 'residence-site';
   group.userData = {
     type: 'site',
     units: 'meters',
-    layoutAccuracy: 'D3 aerial kompozitsiyasiga yaqin vizual interpretatsiya; AR joylashuv chizmasi emas.',
+    layoutAccuracy: 'Rasm 3 va D3 aerial kompozitsiyasiga yaqin vizual interpretatsiya; AR joylashuv chizmasi emas.',
     connectedClusterIds: clusters.map((cluster) => cluster.id),
-    centralRoad: centralRoad,
-    playgrounds: 2,
-    gazebos: 4,
-    parkingSpaces: clusters.length * 8,
+    centralRoad,
+    surfaceColor: '#171b1e',
+    baseColor: '#f7f8f6',
+    contextSlabs: 0,
+    playgrounds: clusters.length,
   };
   const batch = new BoxBatch(group, resources);
   const centerX = (site.minX + site.maxX) / 2;
   const centerZ = (site.minZ + site.maxZ) / 2;
   const siteWidth = site.maxX - site.minX;
   const siteDepth = site.maxZ - site.minZ;
-  batch.add('earth', centerX, -0.24, centerZ, siteWidth + 36, 0.3, siteDepth + 36);
-  batch.add('grass', centerX, -0.07, centerZ, siteWidth, 0.2, siteDepth);
+  batch.add('siteBase', centerX, -0.18, centerZ, siteWidth, 0.3, siteDepth);
+  batch.add('asphalt', centerX, 0, centerZ, siteWidth - 0.8, 0.12, siteDepth - 0.8);
 
-  const horizontalRoadWidth = siteWidth - 10;
-  const verticalRoadDepth = siteDepth - 10;
-  for (const z of [site.minZ + 5, site.maxZ - 5]) {
-    batch.add('asphalt', centerX, 0.015, z, horizontalRoadWidth, 0.12, 6.5);
-    for (let x = site.minX + 12; x <= site.maxX - 12; x += 7) {
-      if (Math.abs(x) > 7) batch.add('roadLine', x, 0.09, z, 2.5, 0.025, 0.09);
+  blocks.forEach(({ planBounds }) => {
+    const x = (planBounds.minX + planBounds.maxX) / 2;
+    const z = (planBounds.minZ + planBounds.maxZ) / 2;
+    const width = planBounds.maxX - planBounds.minX;
+    const depth = planBounds.maxZ - planBounds.minZ;
+    for (const side of [-1, 1]) {
+      batch.add('paving', x + side * (width / 2 + 0.55), 0.1, z, 1.1, 0.16, depth + 2.2);
+      batch.add('paving', x, 0.1, z + side * (depth / 2 + 0.55), width + 2.2, 0.16, 1.1);
+    }
+  });
+
+  for (const z of [site.minZ + 9.2, site.maxZ - 9.2]) {
+    for (let x = site.minX + 11; x <= site.maxX - 11; x += 7) {
+      if (Math.abs(x) > 7) batch.add('roadLine', x, 0.085, z, 2.5, 0.025, 0.09);
     }
   }
   for (const x of [site.minX + 5, site.maxX - 5]) {
-    batch.add('asphalt', x, 0.015, centerZ, 6.5, 0.12, verticalRoadDepth);
     for (let z = site.minZ + 12; z <= site.maxZ - 12; z += 7) {
-      batch.add('roadLine', x, 0.09, z, 0.09, 0.025, 2.5);
+      batch.add('roadLine', x, 0.085, z, 0.09, 0.025, 2.5);
     }
-  }
-  for (const z of [site.minZ + 8.55, site.maxZ - 8.55]) {
-    for (const [start, end] of [[site.minX + 9, -5.6], [5.6, site.maxX - 9]]) {
-      batch.add('concrete', (start + end) / 2, 0.13, z, end - start, 0.24, 0.25);
-    }
-  }
-  for (const x of [site.minX + 8.55, site.maxX - 8.55]) {
-    batch.add('concrete', x, 0.13, centerZ, 0.25, 0.24, siteDepth - 20);
   }
 
   group.add(buildCentralRoad(resources, layout));
-  addCourtyards(batch, group, resources, clusters);
   const carPositions = [];
+  const courtyardDetails = addCourtyards(batch, group, resources, clusters, carPositions);
+  let parkingSpaces = courtyardDetails.parkingSpaces;
   clusters.forEach((cluster, index) => {
     const parkingX = (cluster.bounds.minX + cluster.bounds.maxX) / 2;
-    addParkingLot(batch, carPositions, parkingX, site.maxZ - 13, index * 2);
+    parkingSpaces += addParkingLot(batch, carPositions, parkingX, site.minZ + 4.7, index * 2);
+    parkingSpaces += addParkingLot(batch, carPositions, parkingX, site.maxZ - 4.7, index * 2 + 1);
   });
   addCars(batch, group, resources, carPositions);
   addPerimeter(batch, site);
-
-  for (const [x, z, width, depth, height] of [
-    [site.minX - 12, centerZ - 24, 12, 24, 6],
-    [site.minX - 13, centerZ + 16, 14, 22, 4.5],
-    [site.maxX + 12, centerZ - 18, 13, 27, 7],
-    [site.maxX + 13, centerZ + 23, 16, 20, 5],
-    [centerX - 34, site.minZ - 12, 23, 10, 5.5],
-    [centerX + 31, site.minZ - 12, 25, 11, 4],
-  ]) {
-    batch.add('context', x, height / 2 - 0.05, z, width, height, depth);
-    batch.add('roof', x, height + 0.08, z, width + 0.35, 0.18, depth + 0.35);
-  }
   batch.flush('site');
   addTrees(group, resources, site, clusters);
+  addShrubs(group, resources, clusters);
+  group.userData.gazebos = courtyardDetails.gazeboCount;
+  group.userData.parkingSpaces = parkingSpaces;
+  group.userData.parkedCars = carPositions.length;
+  group.userData.landscapeSpines = courtyardDetails.landscapeSpines;
   return group;
 }

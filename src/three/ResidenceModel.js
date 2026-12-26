@@ -181,10 +181,10 @@ function createConnectedLayout() {
   });
   const buildingBounds = unionRects(clusters.map((cluster) => cluster.bounds));
   const site = {
-    minX: buildingBounds.minX - 16,
-    maxX: buildingBounds.maxX + 16,
-    minZ: buildingBounds.minZ - 24,
-    maxZ: buildingBounds.maxZ + 20,
+    minX: buildingBounds.minX - 9,
+    maxX: buildingBounds.maxX + 9,
+    minZ: buildingBounds.minZ - 12,
+    maxZ: buildingBounds.maxZ + 10,
   };
   const centralRoad = {
     centerX: 0,
@@ -235,8 +235,10 @@ export function createResidenceModel() {
     upAxis: 'Y',
     modelPurpose: 'demonstration-visual-not-bim',
     levels: RESIDENCE_LEVELS,
-    dimensionalNote: '1–4 bloklarda AR width/depth saqlanadi; notch vertexlari vizual. 5–8 width/depth AR emas: BR footprint maydonlari va aerial kompozitsiya asosidagi vizual interpretatsiya.',
-    layoutDescription: '1–4-bloklar devorlari tegishgan yagona U-klaster; 5–8-bloklar ham devorlari tegishgan ikkinchi U-klaster. Klasterlar orasida 10 m markaziy asfalt avto yo‘l, dashed lane chiziqlari, kerb hamda shimoliy va janubiy kirish/chiqishlar bor.',
+    dimensionalNote: '1–4 bloklarda AR width/depth saqlanadi; fasad va tom pavilionlari vizual. 5–8 width/depth AR emas: BR footprint maydonlari va aerial kompozitsiya asosidagi vizual interpretatsiya.',
+    layoutDescription: '1–4-bloklar devorlari tegishgan yagona U/L-klaster; 5–8-bloklar ham devorlari tegishgan ikkinchi U/L-klaster. Klasterlar orasida 10 m markaziy asfalt avto yo‘l, dashed lane chiziqlari, kerb hamda shimoliy va janubiy kirish/chiqishlar bor.',
+    visualStyle: 'white-facades-dark-vertical-bays-small-hip-roofs-black-asphalt-landscaped-spines',
+    canvasBackground: '#f7f8f6',
     connectedGroups: SITE_LAYOUT.clusters.map((cluster) => ({
       id: cluster.id,
       blockIds: cluster.blockIds,
@@ -288,26 +290,39 @@ export function createResidenceModel() {
   buildings.forEach((building) => buildingBounds.union(new THREE.Box3().setFromObject(building)));
   const buildingCenter = buildingBounds.getCenter(new THREE.Vector3());
   const buildingSize = buildingBounds.getSize(new THREE.Vector3());
-  const span = Math.max(buildingSize.x, buildingSize.z, 45);
   root.userData.buildingBounds = {
     min: buildingBounds.min.toArray(),
     max: buildingBounds.max.toArray(),
     size: buildingSize.toArray(),
     center: buildingCenter.toArray(),
   };
+  const residentialBounds = buildingBounds.clone().expandByVector(new THREE.Vector3(5, 0, 6));
+  residentialBounds.min.y = 0;
+  const residentialCenter = residentialBounds.getCenter(new THREE.Vector3());
+  const residentialSize = residentialBounds.getSize(new THREE.Vector3());
+  const span = Math.max(residentialSize.x, residentialSize.z, 45);
+  root.userData.residentialBounds = {
+    min: residentialBounds.min.toArray(),
+    max: residentialBounds.max.toArray(),
+    size: residentialSize.toArray(),
+    center: residentialCenter.toArray(),
+  };
   root.userData.heroView = {
     position: [
-      buildingCenter.x + span * 0.62,
-      buildingCenter.y + span * 0.78,
-      buildingCenter.z + span * 0.72,
+      residentialCenter.x + span * 0.52,
+      residentialCenter.y + span * 0.65,
+      residentialCenter.z + span * 0.62,
     ],
-    target: [buildingCenter.x, Math.max(4, buildingCenter.y * 0.65), buildingCenter.z],
-    fov: 42,
+    target: [residentialCenter.x, Math.max(4, residentialCenter.y * 0.58), residentialCenter.z + 2.5],
+    fov: 40,
     near: 0.1,
     far: 800,
-    fitRootBounds: true,
-    fitBuildingBounds: true,
-    padding: 1.12,
+    fitRootBounds: false,
+    fitBuildingBounds: false,
+    fitResidentialBounds: true,
+    boundsKey: 'residentialBounds',
+    padding: 1.04,
+    background: '#f7f8f6',
   };
 
   return {
