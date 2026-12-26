@@ -194,6 +194,10 @@ function createConnectedLayout() {
     minZ: site.minZ - 6,
     maxZ: site.maxZ + 6,
     clearanceToBuildings: ROAD_TO_BUILDING_CLEARANCE,
+    platformId: 'residence-continuous-platform',
+    surfaceElevation: 0.06,
+    flushWithPlatform: true,
+    separateSurface: false,
     entrances: ['north', 'south'],
   };
   return { blocks, clusters, site, centralRoad };
@@ -236,8 +240,12 @@ export function createResidenceModel() {
     modelPurpose: 'demonstration-visual-not-bim',
     levels: RESIDENCE_LEVELS,
     dimensionalNote: '1–4 bloklarda AR width/depth saqlanadi; fasad va tom pavilionlari vizual. 5–8 width/depth AR emas: BR footprint maydonlari va aerial kompozitsiya asosidagi vizual interpretatsiya.',
-    layoutDescription: '1–4-bloklar devorlari tegishgan yagona U/L-klaster; 5–8-bloklar ham devorlari tegishgan ikkinchi U/L-klaster. Klasterlar orasida 10 m markaziy asfalt avto yo‘l, dashed lane chiziqlari, kerb hamda shimoliy va janubiy kirish/chiqishlar bor.',
+    layoutDescription: '1–4-bloklar devorlari tegishgan yagona U/L-klaster; 5–8-bloklar ham devorlari tegishgan ikkinchi U/L-klaster. Har ikki guruh bitta uzluksiz foundation va perimeter ichida; 10 m markaziy avto yo‘l umumiy asfalt bilan bir sathda, zebra crossing va shared walkwaylar bilan bog‘langan.',
     visualStyle: 'white-facades-dark-vertical-bays-small-hip-roofs-black-asphalt-landscaped-spines',
+    platformId: 'residence-continuous-platform',
+    oneContinuousPlatform: true,
+    platformCount: 1,
+    sharedPerimeter: true,
     canvasBackground: '#f7f8f6',
     connectedGroups: SITE_LAYOUT.clusters.map((cluster) => ({
       id: cluster.id,
@@ -256,7 +264,11 @@ export function createResidenceModel() {
 
   const resources = createModelResources();
   const buildings = new Map();
-  root.add(buildSite(resources, SITE_LAYOUT));
+  const siteModel = buildSite(resources, SITE_LAYOUT);
+  root.add(siteModel);
+  root.userData.platform = siteModel.userData.platform;
+  root.userData.pedestrianCrossings = siteModel.userData.pedestrianCrossings;
+  root.userData.sharedWalkways = siteModel.userData.sharedWalkways;
   for (const cluster of SITE_LAYOUT.clusters) {
     const clusterGroup = new THREE.Group();
     clusterGroup.name = `connected-cluster-${cluster.id}`;

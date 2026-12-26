@@ -576,13 +576,14 @@ function addCars(batch, group, resources, carPositions) {
   group.add(wheels);
 }
 
-function addTrees(group, resources, site, clusters) {
+function addTrees(group, resources, site, clusters, crossings) {
   const positions = [];
   for (let z = site.minZ + 10; z <= site.maxZ - 9; z += 11) {
     positions.push([site.minX + 2.1, z], [site.maxX - 2.1, z]);
-    positions.push([-7.35, z], [7.35, z]);
+    const crossingClear = crossings.every((crossing) => Math.abs(z - crossing.z) > 3.4);
+    if (crossingClear) positions.push([-7.35, z], [7.35, z]);
   }
-   clusters.forEach(({ courtyard }) => {
+  clusters.forEach(({ courtyard }) => {
     positions.push(
       [courtyard.x - 2.25, courtyard.minZ + 10.2],
       [courtyard.x + 2.25, courtyard.minZ + 11.6],
@@ -654,7 +655,16 @@ function addShrubs(group, resources, clusters) {
   group.add(shrubs);
 }
 
-function addPerimeter(batch, site) {
+function buildSharedPerimeter(resources, site) {
+  const group = new THREE.Group();
+  group.name = 'continuous-platform-shared-perimeter';
+  group.userData = {
+    type: 'shared-perimeter',
+    platformId: 'residence-continuous-platform',
+    platformCount: 1,
+    sharedPerimeter: true,
+  };
+  const batch = new BoxBatch(group, resources);
   const minX = site.minX + 0.45;
   const maxX = site.maxX - 0.45;
   const minZ = site.minZ + 0.45;
@@ -670,6 +680,8 @@ function addPerimeter(batch, site) {
     }
     for (const x of [-5.65, 5.65]) batch.add('dark', x, 0.6, z, 0.34, 1.2, 0.34);
   }
+  batch.flush('continuous-platform-perimeter');
+  return group;
 }
 
 function buildCentralRoad(resources, layout) {
@@ -682,41 +694,106 @@ function buildCentralRoad(resources, layout) {
     units: 'meters',
     width: centralRoad.width,
     carriagewayBounds: centralRoad,
-    surface: 'asphalt',
+    surface: 'continuous-platform-asphalt',
+    surfaceElevation: 0.06,
+    separateSurface: false,
+    flushWithPlatform: true,
+    platformId: 'residence-continuous-platform',
     dashedLaneMarkings: true,
-    kerb: true,
+    kerb: false,
     entrances: centralRoad.entrances,
   };
   const batch = new BoxBatch(group, resources);
-  const centerZ = (centralRoad.minZ + centralRoad.maxZ) / 2;
-  const length = centralRoad.maxZ - centralRoad.minZ;
-  batch.add('asphalt', 0, 0.055, centerZ, centralRoad.width, 0.12, length);
-  for (let z = centralRoad.minZ + 3; z <= centralRoad.maxZ - 3; z += 6) {
-    batch.add('roadLine', 0, 0.13, z, 0.12, 0.025, 2.8);
+  const markingMinZ = site.minZ + 1;
+  const markingMaxZ = site.maxZ - 1;
+  const markingLength = markingMaxZ - markingMinZ;
+  const markingCenterZ = (markingMinZ + markingMaxZ) / 2;
+  for (let z = markingMinZ + 2; z <= markingMaxZ - 2; z += 6) {
+    batch.add('roadLine', 0, 0.085, z, 0.12, 0.025, 2.8);
   }
-  const kerbMinZ = site.minZ + 2.5;
-  const kerbMaxZ = site.maxZ - 2.5;
-  const kerbLength = kerbMaxZ - kerbMinZ;
-  const kerbCenterZ = (kerbMinZ + kerbMaxZ) / 2;
   for (const side of [-1, 1]) {
-    batch.add('concrete', side * 5.15, 0.17, kerbCenterZ, 0.3, 0.3, kerbLength);
-    batch.add('paving', side * 6.45, 0.09, kerbCenterZ, 2.2, 0.16, kerbLength);
-    batch.add('roadLine', side * 4.55, 0.13, kerbCenterZ, 0.08, 0.025, kerbLength);
+    batch.add('roadLine', side * 4.55, 0.085, markingCenterZ, 0.08, 0.025, markingLength);
   }
-  batch.flush('central-road');
+  batch.flush('central-road-markings');
   return group;
+}
+
+function addPlatformConnections(batch, layout) {
+  const { blocks, centralRoad, site } = layout;
+  const minBuildingZ = Math.min(...blocks.map((block) => block.planBounds.minZ));
+  const maxBuildingZ = Math.max(...blocks.map((block) => block.planBounds.maxZ));
+  const rearCrossingZ = minBuildingZ - 2.1;
+  const middleCrossingZ = 4;
+  const frontCrossingZ = maxBuildingZ + 1.55;
+  const crossingDepth = 3.5;
+  const sharedWalkways = [];
+  const crossings = [];
+  const addWalkway = (role, x, z, width, depth) => {
+    batch.add('paving', x, 0.075, z, width, 0.09, depth);
+    sharedWalkways.push({
+      role,
+      platformId: 'residence-continuous-platform',
+      minX: x - width / 2,
+      maxX: x + width / 2,
+      minZ: z - depth / 2,
+      maxZ: z + depth / 2,
+      surfaceElevation: 0.12,
+    });
+  };
+  const addCrossing = (role, z) => {
+    for (let offset = -1.4; offset <= 1.41; offset += 0.7) {
+      batch.add('roadLine', 0, 0.085, z + offset, centralRoad.width + 1.1, 0.025, 0.38);
+    }
+    crossings.push({
+      role,
+      platformId: 'residence-continuous-platform',
+      crossesRoad: true,
+      minX: centralRoad.minX - 0.55,
+      maxX: centralRoad.maxX + 0.55,
+      minZ: z - crossingDepth / 2,
+      maxZ: z + crossingDepth / 2,
+      z,
+    });
+  };
+
+  for (const side of [-1, 1]) {
+    addWalkway(
+      'tree-lined-shared-roadside-walkway',
+      side * 7.25,
+      (site.minZ + site.maxZ) / 2,
+      1.5,
+      site.maxZ - site.minZ - 2,
+    );
+    addWalkway('middle-crossing-connector', side * 6.7, middleCrossingZ, 2.5, 3.2);
+  }
+  addWalkway(
+    'rear-cross-site-shared-walkway',
+    (site.minX + site.maxX) / 2,
+    rearCrossingZ,
+    site.maxX - site.minX - 4,
+    2.8,
+  );
+  addWalkway(
+    'front-cross-site-shared-walkway',
+    (site.minX + site.maxX) / 2,
+    frontCrossingZ,
+    site.maxX - site.minX - 4,
+    2.4,
+  );
+  addCrossing('rear-zebra-pedestrian-crossing', rearCrossingZ);
+  addCrossing('middle-zebra-pedestrian-crossing', middleCrossingZ);
+  addCrossing('front-zebra-pedestrian-crossing', frontCrossingZ);
+  return { crossings, sharedWalkways };
 }
 
 function addParkingLot(batch, carPositions, x, z, colorOffset, columns = 8) {
   const spacing = 2.7;
-  const width = columns * spacing + 0.6;
   const left = x - columns * spacing / 2;
-  batch.add('asphalt', x, 0.055, z, width, 0.12, 6.4);
   for (let column = 0; column <= columns; column += 1) {
-    batch.add('roadLine', left + column * spacing, 0.13, z, 0.065, 0.025, 5.5);
+    batch.add('roadLine', left + column * spacing, 0.085, z, 0.065, 0.025, 5.5);
   }
   for (const side of [-1, 1]) {
-    batch.add('roadLine', x, 0.13, z + side * 2.75, columns * spacing, 0.025, 0.065);
+    batch.add('roadLine', x, 0.085, z + side * 2.75, columns * spacing, 0.025, 0.065);
   }
   for (let column = 0; column < columns; column += 1) {
     if ((column + colorOffset) % 3 === 1) continue;
@@ -738,9 +815,9 @@ function addCourtyardParkingRow(batch, carPositions, courtyard, side, colorOffse
   const spacing = (courtyard.depth - 1.4) / slots;
   const startZ = courtyard.minZ + 0.7;
   for (let slot = 0; slot <= slots; slot += 1) {
-    batch.add('roadLine', x, 0.13, startZ + slot * spacing, bayWidth - 0.2, 0.025, 0.065);
+    batch.add('roadLine', x, 0.085, startZ + slot * spacing, bayWidth - 0.2, 0.025, 0.065);
   }
-  batch.add('roadLine', x + side * (bayWidth / 2 - 0.1), 0.13, courtyard.z, 0.065, 0.025, courtyard.depth - 1.4);
+  batch.add('roadLine', x + side * (bayWidth / 2 - 0.1), 0.085, courtyard.z, 0.065, 0.025, courtyard.depth - 1.4);
   for (let slot = 0; slot < slots; slot += 1) {
     if ((slot + colorOffset + (side > 0 ? 1 : 0)) % 3 === 1) continue;
     carPositions.push({
@@ -810,9 +887,14 @@ export function buildSite(resources, layout) {
     layoutAccuracy: 'Rasm 3 va D3 aerial kompozitsiyasiga yaqin vizual interpretatsiya; AR joylashuv chizmasi emas.',
     connectedClusterIds: clusters.map((cluster) => cluster.id),
     centralRoad,
+    platformId: 'residence-continuous-platform',
+    oneContinuousPlatform: true,
+    platformCount: 1,
+    sharedPerimeter: true,
     surfaceColor: '#171b1e',
     baseColor: '#f7f8f6',
     contextSlabs: 0,
+    clusterSlabs: 0,
     playgrounds: clusters.length,
   };
   const batch = new BoxBatch(group, resources);
@@ -820,8 +902,40 @@ export function buildSite(resources, layout) {
   const centerZ = (site.minZ + site.maxZ) / 2;
   const siteWidth = site.maxX - site.minX;
   const siteDepth = site.maxZ - site.minZ;
-  batch.add('siteBase', centerX, -0.18, centerZ, siteWidth, 0.3, siteDepth);
-  batch.add('asphalt', centerX, 0, centerZ, siteWidth - 0.8, 0.12, siteDepth - 0.8);
+  const foundation = new THREE.Mesh(resources.box, resources.materials.siteBase);
+  foundation.name = 'continuous-platform-foundation';
+  foundation.position.set(centerX, -0.18, centerZ);
+  foundation.scale.set(siteWidth, 0.3, siteDepth);
+  foundation.receiveShadow = true;
+  foundation.userData = {
+    type: 'platform',
+    platformId: 'residence-continuous-platform',
+    oneContinuousPlatform: true,
+    platformCount: 1,
+    sharedPerimeter: true,
+  };
+  const surface = new THREE.Mesh(resources.box, resources.materials.asphalt);
+  surface.name = 'continuous-platform-asphalt';
+  surface.position.set(centerX, 0, centerZ);
+  surface.scale.set(siteWidth - 0.8, 0.12, siteDepth - 0.8);
+  surface.receiveShadow = true;
+  surface.userData = {
+    type: 'platform-surface',
+    platformId: 'residence-continuous-platform',
+    surfaceElevation: 0.06,
+    continuous: true,
+  };
+  group.add(foundation, surface);
+  group.userData.platform = {
+    id: 'residence-continuous-platform',
+    foundation: foundation.name,
+    surface: surface.name,
+    oneContinuousPlatform: true,
+    platformCount: 1,
+    sharedPerimeter: true,
+    bounds: { minX: site.minX, maxX: site.maxX, minZ: site.minZ, maxZ: site.maxZ },
+    surfaceElevation: 0.06,
+  };
 
   blocks.forEach(({ planBounds }) => {
     const x = (planBounds.minX + planBounds.maxX) / 2;
@@ -829,8 +943,8 @@ export function buildSite(resources, layout) {
     const width = planBounds.maxX - planBounds.minX;
     const depth = planBounds.maxZ - planBounds.minZ;
     for (const side of [-1, 1]) {
-      batch.add('paving', x + side * (width / 2 + 0.55), 0.1, z, 1.1, 0.16, depth + 2.2);
-      batch.add('paving', x, 0.1, z + side * (depth / 2 + 0.55), width + 2.2, 0.16, 1.1);
+      batch.add('paving', x + side * (width / 2 + 0.55), 0.075, z, 1.1, 0.09, depth + 2.2);
+      batch.add('paving', x, 0.075, z + side * (depth / 2 + 0.55), width + 2.2, 0.09, 1.1);
     }
   });
 
@@ -846,6 +960,7 @@ export function buildSite(resources, layout) {
   }
 
   group.add(buildCentralRoad(resources, layout));
+  const platformConnections = addPlatformConnections(batch, layout);
   const carPositions = [];
   const courtyardDetails = addCourtyards(batch, group, resources, clusters, carPositions);
   let parkingSpaces = courtyardDetails.parkingSpaces;
@@ -855,13 +970,15 @@ export function buildSite(resources, layout) {
     parkingSpaces += addParkingLot(batch, carPositions, parkingX, site.maxZ - 4.7, index * 2 + 1);
   });
   addCars(batch, group, resources, carPositions);
-  addPerimeter(batch, site);
+  group.add(buildSharedPerimeter(resources, site));
   batch.flush('site');
-  addTrees(group, resources, site, clusters);
+  addTrees(group, resources, site, clusters, platformConnections.crossings);
   addShrubs(group, resources, clusters);
   group.userData.gazebos = courtyardDetails.gazeboCount;
   group.userData.parkingSpaces = parkingSpaces;
   group.userData.parkedCars = carPositions.length;
   group.userData.landscapeSpines = courtyardDetails.landscapeSpines;
+  group.userData.pedestrianCrossings = platformConnections.crossings;
+  group.userData.sharedWalkways = platformConnections.sharedWalkways;
   return group;
 }

@@ -946,7 +946,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             {activeTab === '3d' && status === 'ready' && (
               <>
                 <div className="r3d-stage-topline">
-                  <span className="r3d-scene-label"><Layers size={14} /> 8 BLOK · 2 BIRLASHTIRILGAN GURUH</span>
+                  <span className="r3d-scene-label"><Layers size={14} /> 8 BLOK · YAGONA PLATFORMA</span>
                   <span className={`r3d-hover-label ${hoveredBlock ? 'is-visible' : ''}`}>
                     {hoveredBlock ? `${getBlockName(hoveredBlock)} · tanlash uchun bosing` : 'Binoni tanlang'}
                   </span>
@@ -1082,7 +1082,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 : 'BR bosh rejasidagi blok footprint maydoni asosida, bino hajmi va detallari vizual talqin qilingan.')}</p>
               <div className="r3d-selection-layout">
                 <Layers size={14} />
-                <p><strong>{connectedGroup?.range} bloklar · birlashtirilgan guruh</strong><span>Ikki guruh orasida avtomobil o‘tadigan yo‘l bor.</span></p>
+                <p><strong>{connectedGroup?.range} bloklar · tutash guruh</strong><span>1–4/5–8 tutash guruhlar bitta uzluksiz platformada, orada avto yo‘li va piyoda o‘tishlari.</span></p>
               </div>
               <dl className="r3d-block-stats">
                 <div>
