@@ -11,7 +11,7 @@ export const referenceApartment = {
   managerPhone: '+998 78 555 50 20',
 };
 
-export const leadStages = ['Yangi', 'Aloqaga chiqildi', 'Taqdimot', 'Muzokara'];
+export const leadStages = ['Yangi', 'Aloqaga chiqildi', 'Taqdimot', 'Muzokara', 'Bron'];
 
 export const salesManagers = [
   { name: 'Firuza Risqoliyeva', phone: '+998 78 555 50 20', isReference: true },
@@ -154,7 +154,7 @@ export const leads = [
     id: 'LD-1008',
     name: 'Javohir Toshev',
     phone: '+998 94 876 54 32',
-    stage: 'Muzokara',
+    stage: 'Bron',
     owner: 'Jasur Mahmudov',
     ownerPhone: '',
     source: 'Tavsiya',

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Download,
   FileText,
+  Grid3X3,
   Image as ImageIcon,
   Info,
   Layers,
@@ -25,6 +26,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { createResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
 import { assetUrl } from '../utils/assets';
+import ResidenceChess from './ResidenceChess';
 import './residence3D.css';
 
 const SHARED_BR_PDF = assetUrl('/documents/1-albom-BR.pdf');
@@ -62,6 +64,7 @@ const CAMERA_PRESETS = [
   { id: 'facade', label: 'Fasad' },
   { id: 'perspective', label: '3D' },
 ];
+const TAB_IDS = ['3d', 'reference', 'chess'];
 
 function getBlockKey(block) {
   return String(block?.id ?? block?.blockId ?? block?.number ?? '');
@@ -397,6 +400,10 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     setSelectedId(blockId);
     setActiveTab('3d');
     setDrawingOpen(false);
+  }, []);
+
+  const selectChessBlock = useCallback((blockId) => {
+    setSelectedId(String(blockId));
   }, []);
 
   const applyPreset = useCallback((preset) => {
@@ -834,14 +841,17 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const handleTabKeyDown = (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const nextTab = event.key === 'Home'
-      ? '3d'
+    const currentIndex = TAB_IDS.indexOf(activeTab);
+    const nextIndex = event.key === 'Home'
+      ? 0
       : event.key === 'End'
-        ? 'reference'
-        : activeTab === '3d' ? 'reference' : '3d';
-    setActiveTab(nextTab);
+        ? TAB_IDS.length - 1
+        : event.key === 'ArrowRight'
+          ? (currentIndex + 1) % TAB_IDS.length
+          : (currentIndex - 1 + TAB_IDS.length) % TAB_IDS.length;
+    setActiveTab(TAB_IDS[nextIndex]);
     const tabs = event.currentTarget.querySelectorAll('[role="tab"]');
-    tabs[nextTab === '3d' ? 0 : 1]?.focus();
+    tabs[nextIndex]?.focus();
   };
 
   const width = getBlockDimension(selectedBlock, 'width');
@@ -862,7 +872,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const typicalUnits = getTypicalUnits(selectedBlock);
 
   return (
-    <section className={`residence3d ${focus ? 'residence3d--focus' : ''}`} aria-label="TOVOQSOY Residence WebGL 3D showroom">
+    <section className={`residence3d ${focus ? 'residence3d--focus' : ''}`} data-active-tab={activeTab} aria-label="TOVOQSOY Residence WebGL 3D showroom">
       <header className="r3d-header">
         <div className="r3d-heading">
           <span className="r3d-heading-mark"><Box size={22} strokeWidth={1.5} /></span>
@@ -894,11 +904,14 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         <div className="r3d-main-column">
           <div className="r3d-viewbar">
             <div className="r3d-tabs" role="tablist" aria-label="Ko‘rinish turi" onKeyDown={handleTabKeyDown}>
-              <button type="button" role="tab" aria-selected={activeTab === '3d'} aria-controls="r3d-3d-panel" tabIndex={activeTab === '3d' ? 0 : -1} className={activeTab === '3d' ? 'is-active' : ''} onClick={() => setActiveTab('3d')}>
+              <button id="r3d-tab-3d" type="button" role="tab" aria-selected={activeTab === '3d'} aria-controls="r3d-3d-panel" tabIndex={activeTab === '3d' ? 0 : -1} className={activeTab === '3d' ? 'is-active' : ''} onClick={() => setActiveTab('3d')}>
                 <Box size={15} /> 3D maket
               </button>
-              <button type="button" role="tab" aria-selected={activeTab === 'reference'} aria-controls="r3d-reference-panel" tabIndex={activeTab === 'reference' ? 0 : -1} className={activeTab === 'reference' ? 'is-active' : ''} onClick={() => setActiveTab('reference')}>
+              <button id="r3d-tab-reference" type="button" role="tab" aria-selected={activeTab === 'reference'} aria-controls="r3d-reference-panel" tabIndex={activeTab === 'reference' ? 0 : -1} className={activeTab === 'reference' ? 'is-active' : ''} onClick={() => setActiveTab('reference')}>
                 <ImageIcon size={15} /> HD referens
+              </button>
+              <button id="r3d-tab-chess" type="button" role="tab" aria-selected={activeTab === 'chess'} aria-controls="r3d-chess-panel" tabIndex={activeTab === 'chess' ? 0 : -1} className={activeTab === 'chess' ? 'is-active' : ''} onClick={() => setActiveTab('chess')}>
+                <Grid3X3 size={15} /> Shaxmatka
               </button>
             </div>
             {activeTab === '3d' && (
@@ -914,18 +927,19 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           </div>
 
           <div
-            className={`r3d-stage ${activeTab === 'reference' ? 'r3d-stage--reference' : ''}`}
+            className={`r3d-stage r3d-stage--${activeTab}`}
             ref={stageRef}
             id={activeTab === '3d' ? 'r3d-3d-panel' : undefined}
             role={activeTab === '3d' ? 'tabpanel' : undefined}
             aria-label={activeTab === '3d' ? 'Interaktiv 3D maket' : undefined}
+            aria-labelledby={activeTab === '3d' ? 'r3d-tab-3d' : undefined}
           >
             <canvas
               ref={canvasRef}
               className="r3d-canvas"
               tabIndex={status === 'ready' && activeTab === '3d' ? 0 : -1}
               aria-label="Interaktiv TOVOQSOY 3D maketi"
-              aria-describedby="r3d-canvas-instructions"
+              aria-describedby={activeTab === '3d' ? 'r3d-canvas-instructions' : undefined}
               onKeyDown={handleCanvasKeyDown}
             />
 
@@ -1010,7 +1024,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             )}
 
             {activeTab === 'reference' && (
-              <div className="r3d-reference" id="r3d-reference-panel" role="tabpanel" aria-label="HD me’moriy renderlar">
+              <div className="r3d-reference" id="r3d-reference-panel" role="tabpanel" aria-label="HD me’moriy renderlar" aria-labelledby="r3d-tab-reference">
                 <div className="r3d-reference-main">
                   <img src={referenceImage.src} alt={referenceImage.title} />
                   <div className="r3d-reference-caption">
@@ -1030,11 +1044,28 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 </div>
               </div>
             )}
+
+            {activeTab === 'chess' && (
+              <ResidenceChess
+                selectedBlockId={selectedId}
+                onSelectBlock={selectChessBlock}
+                onOpenShowroom={onOpenShowroom}
+                showToast={notify}
+              />
+            )}
           </div>
 
           <footer className="r3d-viewer-footer">
-            <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
-            <span>1–8 blok tanlash · A avto-aylanish · R reset</span>
+            {activeTab === '3d' ? (
+              <>
+                <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
+                <span>1–8 blok tanlash · A avto-aylanish · R reset</span>
+              </>
+            ) : activeTab === 'reference' ? (
+              <><p><ImageIcon size={14} /> HD me’moriy referenslar</p><span>3 ta ko‘rinish</span></>
+            ) : (
+              <><p><Grid3X3 size={14} /> Xonadon ustiga bosing · bloklar 3D maket bilan sinxron</p><span>AR 121 · BR vizual namuna 125</span></>
+            )}
           </footer>
         </div>
 

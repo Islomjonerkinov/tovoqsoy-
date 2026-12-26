@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowRight,
+  ArrowUpDown,
   ArrowUpRight,
   Building2,
   CalendarDays,
@@ -12,7 +13,6 @@ import {
   Clock3,
   Download,
   FileCheck2,
-  Filter,
   GripVertical,
   HandCoins,
   Home,
@@ -87,7 +87,7 @@ function dayDifference(value) {
 }
 
 function initials(name = '') {
-  return name.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'M';
+  return name.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '—';
 }
 
 function isRecord(value) {
@@ -155,10 +155,23 @@ function isValidStoredValue(key, value) {
   return false;
 }
 
+function migrateStoredValue(key, value) {
+  if (key !== STORAGE_KEYS.leads) return value;
+  return value.map((lead) => (
+    lead.id === 'LD-1008'
+      && lead.name === 'Javohir Toshev'
+      && lead.isSample === true
+      && lead.stage === 'Muzokara'
+      && lead.lastActivity === '2026-12-24'
+      ? { ...lead, stage: 'Bron' }
+      : lead
+  ));
+}
+
 function parseStoredValue(raw, key) {
   try {
     const parsed = JSON.parse(raw);
-    return isValidStoredValue(key, parsed) ? parsed : undefined;
+    return isValidStoredValue(key, parsed) ? migrateStoredValue(key, parsed) : undefined;
   } catch {
     return undefined;
   }
@@ -347,11 +360,10 @@ function ContactDate({ date, compact = false }) {
   return <span className={`sc-contact-date ${className}`}><CalendarDays size={14} /><time dateTime={date || undefined}>{label}</time></span>;
 }
 
-function ContactDays({ date }) {
+function StageDays({ date }) {
   const difference = dayDifference(date);
-  const tone = difference !== null && difference < 0 ? 'sc-days-overdue' : difference === 0 ? 'sc-days-today' : '';
-  const label = difference === null ? 'Sana yo‘q' : difference < 0 ? `${Math.abs(difference)} kun kechikdi` : difference === 0 ? 'Bugun' : `${difference} kundan so‘ng`;
-  return <span className={`sc-days-pill ${tone}`}><Clock3 size={12} />{label}</span>;
+  const days = difference === null ? 0 : Math.max(0, -difference);
+  return <span className="sc-days-pill" title={`Bosqichda ${days} kun`}><Clock3 size={11} />{days} kun</span>;
 }
 
 function formatPercent(value) {
@@ -586,7 +598,7 @@ function NewLeadModal({ leads, onClose, onSave }) {
         monthlyPayment: referenceApartment.monthlyPayment,
         hasReferenceApartment: true,
       } : {}),
-      notes: form.note.trim() ? [{ id: `NT-${Date.now()}`, text: form.note.trim(), date: todayISO(), author: form.owner }] : [],
+      notes: form.note.trim() ? [{ id: `NT-${Date.now()}`, text: form.note.trim(), date: todayISO(), author: form.owner || 'Biriktirilmagan' }] : [],
     };
     onSave(newLead);
   };
@@ -598,7 +610,7 @@ function NewLeadModal({ leads, onClose, onSave }) {
           <label className="sc-field"><span>Mijozning to‘liq ismi</span><input data-autofocus value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="Ism va familiya" autoComplete="name" /></label>
           <label className="sc-field"><span>Telefon raqami</span><input type="tel" value={form.phone} onChange={(event) => update('phone', event.target.value)} placeholder="+998 90 123 45 67" autoComplete="tel" /></label>
           <label className="sc-field"><span>Murojaat manbai</span><select value={form.source} onChange={(event) => update('source', event.target.value)}><option>Instagram</option><option>Telegram</option><option>Sayt</option><option>Tavsiya</option><option>Ochiq uy</option><option>Qo‘ng‘iroq</option><option>Boshqa</option></select></label>
-          <label className="sc-field"><span>Mas’ul menejer</span><select value={form.owner} onChange={(event) => update('owner', event.target.value)}>{salesManagers.map((manager) => <option key={manager.name}>{manager.name}</option>)}</select></label>
+          <label className="sc-field"><span>Mas’ul menejer</span><select value={form.owner} onChange={(event) => update('owner', event.target.value)}><option value="">Biriktirilmagan</option>{salesManagers.map((manager) => <option key={manager.name}>{manager.name}</option>)}</select></label>
           <label className="sc-field"><span>Qiziqayotgan variant</span><select value={form.interest} onChange={(event) => changeInterest(event.target.value)}><option>Aniqlashtirilmoqda</option><option value={referenceApartment.id}>TS-1A4-16 · 1 xonali, 46,6 m²</option><option>1 xonali · maydon aniqlanmoqda</option><option>2 xonali · maydon aniqlanmoqda</option><option>3 xonali · maydon aniqlanmoqda</option></select></label>
           <label className="sc-field"><span>Taxminiy byudjet, so‘m</span><input type="number" min="1" step="100000" value={form.budget} onChange={(event) => update('budget', event.target.value)} placeholder="350000000" /></label>
           <label className="sc-field"><span>Bosqich</span><select value={form.stage} onChange={(event) => update('stage', event.target.value)}>{leadStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
@@ -633,7 +645,7 @@ function LeadDetailsModal({ lead, onClose, onUpdate }) {
   const addNote = (event) => {
     event.preventDefault();
     if (!note.trim()) return;
-    const notes = [...(lead.notes || []), { id: `NT-${Date.now()}`, text: note.trim(), date: todayISO(), author: details.owner }];
+    const notes = [...(lead.notes || []), { id: `NT-${Date.now()}`, text: note.trim(), date: todayISO(), author: details.owner || 'Biriktirilmagan' }];
     onUpdate(lead.id, { notes }, 'Yangi izoh qo‘shildi');
     setNote('');
   };
@@ -667,7 +679,7 @@ function LeadDetailsModal({ lead, onClose, onUpdate }) {
         <h3>Aloqa rejasini boshqarish</h3>
         <div className="sc-form-grid">
           <label className="sc-field"><span>Sotuv bosqichi</span><select value={details.stage} onChange={(event) => setDetails((current) => ({ ...current, stage: event.target.value }))}>{leadStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
-          <label className="sc-field"><span>Mas’ul menejer</span><select value={details.owner} onChange={(event) => setDetails((current) => ({ ...current, owner: event.target.value }))}>{salesManagers.map((item) => <option key={item.name}>{item.name}</option>)}</select></label>
+          <label className="sc-field"><span>Mas’ul menejer</span><select value={details.owner} onChange={(event) => setDetails((current) => ({ ...current, owner: event.target.value }))}><option value="">Biriktirilmagan</option>{salesManagers.map((item) => <option key={item.name}>{item.name}</option>)}</select></label>
           <label className="sc-field sc-field-full"><span>Keyingi aloqa sanasi</span><input type="date" value={details.nextContact} onChange={(event) => setDetails((current) => ({ ...current, nextContact: event.target.value }))} /></label>
         </div>
         {error && <p className="sc-form-error" role="alert"><AlertCircle size={15} />{error}</p>}
@@ -692,20 +704,21 @@ function LeadCard({ lead, onOpen, onMove, onDragStart, onDragEnd }) {
   return (
     <article className="sc-lead-card" draggable onDragStart={(event) => onDragStart(event, lead.id)} onDragEnd={onDragEnd}>
       <div className="sc-lead-card-top">
-        <span className="sc-drag-handle" title="Bosqichlar orasida sudrash"><GripVertical size={16} /></span>
-        <span className={`sc-priority sc-priority-${lead.priority}`}>{lead.priority}</span>
+        <span className="sc-drag-handle" title="Bosqichlar orasida sudrash"><GripVertical size={14} /></span>
         <span className="sc-source-pill">{lead.source}</span>
         {lead.isSample && <span className="sc-sample-tag">Namuna</span>}
+        <StageDays date={lead.lastActivity} />
       </div>
-      <button type="button" className="sc-lead-name" onClick={() => onOpen(lead.id)}>{lead.name}<ArrowUpRight size={14} /></button>
-      <a className="sc-lead-phone" href={`tel:${lead.phone.replace(/\s/g, '')}`}>{lead.phone}</a>
-      <div className="sc-lead-interest"><Home size={14} /><span>{lead.interest}</span></div>
-      <strong className="sc-lead-budget">{formatCompactMoney(lead.budget)}</strong>
-      <div className="sc-lead-contact-row"><ContactDate date={lead.nextContact} compact /><ContactDays date={lead.nextContact} /></div>
-      <div className="sc-lead-owner"><Avatar name={lead.owner} small /><span>{lead.owner}</span></div>
+      <button type="button" className="sc-lead-name" onClick={() => onOpen(lead.id)}><span>{lead.name}</span><ArrowUpRight size={13} /></button>
+      <a className="sc-lead-phone" href={`tel:${lead.phone.replace(/\s/g, '')}`}><Phone size={11} />{lead.phone}</a>
+      <div className="sc-lead-interest" title={lead.interest}><Home size={12} /><span>{lead.interest}</span></div>
+      <div className="sc-lead-card-meta">
+        <div className={`sc-lead-owner ${lead.owner ? '' : 'sc-lead-owner-empty'}`} title={lead.owner || 'Menejer biriktirilmagan'}><Avatar name={lead.owner} small /><span>{lead.owner || 'Biriktirilmagan'}</span></div>
+        {Number(lead.budget) > 0 && <strong className="sc-lead-budget">{formatCompactMoney(lead.budget)}</strong>}
+      </div>
       <div className="sc-lead-card-actions">
-        <label className="sc-stage-select"><span className="sc-sr-only">{lead.name} uchun bosqichni tanlang</span><select value={lead.stage} onChange={(event) => onMove(lead.id, event.target.value)}>{leadStages.map((stage) => <option key={stage}>{stage}</option>)}</select><ChevronDown size={13} /></label>
-        <button type="button" className="sc-icon-button" onClick={() => onOpen(lead.id)} aria-label={`${lead.name} tafsilotlarini ochish`}><ArrowRight size={16} /></button>
+        <label className="sc-stage-select"><span className="sc-sr-only">{lead.name} uchun bosqichni tanlang</span><select value={lead.stage} onChange={(event) => onMove(lead.id, event.target.value)}>{leadStages.map((stage) => <option key={stage}>{stage}</option>)}</select><ChevronDown size={12} /></label>
+        <button type="button" className="sc-icon-button" onClick={() => onOpen(lead.id)} aria-label={`${lead.name} tafsilotlarini ochish`}><ArrowRight size={14} /></button>
       </div>
     </article>
   );
@@ -858,6 +871,7 @@ export function LeadsPage({ showToast }) {
   const [storedLeads, setStoredLeads] = useStoredState(STORAGE_KEYS.leads, initialLeads);
   const [query, setQuery] = useState('');
   const [ownerFilter, setOwnerFilter] = useState('Barcha menejerlar');
+  const [sortBy, setSortBy] = useState('recent');
   const [newLeadOpen, setNewLeadOpen] = useState(false);
   const [selectedLeadId, setSelectedLeadId] = useState(null);
   const [draggedId, setDraggedId] = useState(null);
@@ -867,13 +881,20 @@ export function LeadsPage({ showToast }) {
   const filteredLeads = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase('uz-UZ');
     return storedLeads.filter((lead) => {
-      const matchesOwner = ownerFilter === 'Barcha menejerlar' || lead.owner === ownerFilter;
+      const matchesOwner = ownerFilter === 'Barcha menejerlar'
+        || (ownerFilter === 'Biriktirilmagan' ? !lead.owner.trim() : lead.owner === ownerFilter);
       const haystack = `${lead.name} ${lead.phone} ${lead.id} ${lead.interest} ${lead.source}`.toLocaleLowerCase('uz-UZ');
       return matchesOwner && (!normalizedQuery || haystack.includes(normalizedQuery));
+    }).sort((a, b) => {
+      if (sortBy === 'contact') return a.nextContact.localeCompare(b.nextContact) || a.name.localeCompare(b.name, 'uz-UZ');
+      if (sortBy === 'budget') return Number(b.budget) - Number(a.budget) || a.name.localeCompare(b.name, 'uz-UZ');
+      if (sortBy === 'name') return a.name.localeCompare(b.name, 'uz-UZ');
+      return b.lastActivity.localeCompare(a.lastActivity) || b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name, 'uz-UZ');
     });
-  }, [storedLeads, query, ownerFilter]);
+  }, [storedLeads, query, ownerFilter, sortBy]);
 
   const selectedLead = storedLeads.find((lead) => lead.id === selectedLeadId);
+  const unassignedCount = storedLeads.filter((lead) => !lead.owner.trim()).length;
 
   const updateLead = (id, patch, message) => {
     setStoredLeads((items) => items.map((lead) => lead.id === id ? { ...lead, ...patch, lastActivity: todayISO() } : lead));
@@ -931,9 +952,9 @@ export function LeadsPage({ showToast }) {
 
   return (
     <div className="sales-core sc-leads-page">
-      <header className="sc-page-header">
-        <div><span className="sc-eyebrow">TOVOQSOY Residence · Mijozlar bilan ishlash</span><h1>Lidlar va sotuv voronkasi</h1><p>Har bir murojaatni keyingi aniq qadamgacha boshqaring.</p></div>
-        <div className="sc-page-actions"><button type="button" className="sc-button sc-button-secondary" onClick={exportLeads} disabled={!filteredLeads.length}><Download size={16} />Eksport</button><button type="button" className="sc-button sc-button-primary" onClick={() => setNewLeadOpen(true)}><Plus size={17} />Yangi lid</button></div>
+      <header className="sc-page-header sc-leads-header">
+        <div><span className="sc-eyebrow">TOVOQSOY Residence · Sotuv voronkasi</span><h1>Lidlar</h1><p>{storedLeads.length} ta mijoz · {unassignedCount} tasi biriktirilmagan</p></div>
+        <div className="sc-page-actions"><button type="button" className="sc-button sc-button-secondary" onClick={exportLeads} disabled={!filteredLeads.length}><Download size={15} />Eksport</button><button type="button" className="sc-button sc-button-primary" onClick={() => setNewLeadOpen(true)}><Plus size={16} />Yangi lid</button></div>
       </header>
 
       <SampleNotice />
@@ -947,10 +968,12 @@ export function LeadsPage({ showToast }) {
 
       <section className="sc-kanban-shell">
         <div className="sc-kanban-toolbar">
-          <label className="sc-search-field"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ism, telefon, ID yoki qiziqish bo‘yicha..." aria-label="Lidlarni qidirish" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Qidiruvni tozalash"><X size={15} /></button>}</label>
-          <label className="sc-owner-filter"><Filter size={16} /><span className="sc-sr-only">Mas’ul menejer bo‘yicha filtrlash</span><select value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)}><option>Barcha menejerlar</option>{salesManagers.map((manager) => <option key={manager.name}>{manager.name}</option>)}</select><ChevronDown size={14} /></label>
-          <span className="sc-filter-result">{filteredLeads.length} / {storedLeads.length} ta lid</span>
-          {(query || ownerFilter !== 'Barcha menejerlar') && <button type="button" className="sc-text-button" onClick={resetFilters}><X size={14} />Filtrlarni tozalash</button>}
+          <label className="sc-search-field"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ism, telefon yoki ID..." aria-label="Lidlarni qidirish" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Qidiruvni tozalash"><X size={14} /></button>}</label>
+          <label className="sc-owner-filter"><UserRound size={14} /><span className="sc-sr-only">Mas’ul menejer bo‘yicha filtrlash</span><select value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)}><option>Barcha menejerlar</option><option value="Biriktirilmagan">Biriktirilmagan</option>{salesManagers.map((manager) => <option key={manager.name}>{manager.name}</option>)}</select><ChevronDown size={13} /></label>
+          <label className="sc-owner-filter sc-sort-filter"><ArrowUpDown size={13} /><span className="sc-sr-only">Lidlarni saralash</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="recent">Oxirgi faollik</option><option value="contact">Keyingi aloqa</option><option value="budget">Narx: yuqoridan</option><option value="name">Ism bo‘yicha</option></select><ChevronDown size={13} /></label>
+          <button type="button" className={`sc-unassigned-filter ${ownerFilter === 'Biriktirilmagan' ? 'sc-active' : ''}`} onClick={() => setOwnerFilter((current) => current === 'Biriktirilmagan' ? 'Barcha menejerlar' : 'Biriktirilmagan')} aria-pressed={ownerFilter === 'Biriktirilmagan'}><UserRound size={13} />Biriktirilmagan <strong>{unassignedCount}</strong></button>
+          <span className="sc-filter-result"><strong>{filteredLeads.length}</strong> / {storedLeads.length} ta lid</span>
+          {(query || ownerFilter !== 'Barcha menejerlar') && <button type="button" className="sc-text-button sc-reset-filters" onClick={resetFilters}><X size={13} />Tozalash</button>}
         </div>
 
         <div className="sc-kanban" aria-label="Lidlar kanban doskasi">
@@ -969,7 +992,7 @@ export function LeadsPage({ showToast }) {
                 <header className="sc-kanban-column-header"><div><i className={`sc-stage-dot sc-stage-${stageIndex}`} /><h2>{stage}</h2><span>{stageLeads.length}</span></div><small>{formatCompactMoney(stageLeads.reduce((sum, lead) => sum + Number(lead.budget || 0), 0))}</small></header>
                 <div className="sc-kanban-column-body">
                   {stageLeads.map((lead) => <LeadCard key={lead.id} lead={lead} onOpen={setSelectedLeadId} onMove={moveLead} onDragStart={startDrag} onDragEnd={endDrag} />)}
-                  {!stageLeads.length && <div className="sc-kanban-empty"><Building2 size={22} /><strong>Lid topilmadi</strong><span>Kartani shu bosqichga sudrang yoki filtrlarni o‘zgartiring.</span></div>}
+                  {!stageLeads.length && <div className="sc-kanban-empty"><Building2 size={19} /><strong>Lid yo‘q</strong><span>Kartani shu bosqichga sudrang.</span></div>}
                 </div>
               </section>
             );
