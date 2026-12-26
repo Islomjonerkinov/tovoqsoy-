@@ -1,12 +1,12 @@
-import Showroom from '../components/Showroom';
+import Residence3D from './Residence3D';
 
 export default function DemoPage({ focus, onToggleFocus, showToast, onOpenShowroom }) {
   return (
-    <Showroom
+    <Residence3D
       focus={focus}
       onToggleFocus={onToggleFocus}
       showToast={showToast}
-      onOpenPresentation={onOpenShowroom}
+      onOpenShowroom={onOpenShowroom}
     />
   );
 }

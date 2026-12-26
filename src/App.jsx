@@ -54,7 +54,7 @@ const navigation = [
   {
     label: 'SOTUV',
     items: [
-      { id: 'showroom', label: '3D Showroom', icon: Box },
+      { id: 'showroom', label: 'Xonadonlar', icon: Building2 },
       { id: 'bookings', label: 'Bronlar', icon: CalendarCheck },
       { id: 'contracts', label: 'Shartnomalar', icon: FileText },
     ],
@@ -70,13 +70,13 @@ const navigation = [
     label: 'BOSHQARUV',
     items: [
       { id: 'reports', label: 'Hisobotlar', icon: BarChart3 },
-      { id: 'demo', label: 'Aerial demo', icon: Presentation, badge: '3D' },
+      { id: 'demo', label: '3D Uchastka', icon: Presentation, badge: '3D' },
     ],
   },
 ];
 
 const pageTitles = {
-  showroom: '3D Showroom',
+  showroom: 'Xonadonlar',
   dashboard: 'Reja-Maqsad',
   leads: 'Lidlar',
   customers: 'Mijozlar',
@@ -85,7 +85,7 @@ const pageTitles = {
   payments: 'To‘lovlar',
   debts: 'Qarzdorlar',
   reports: 'Hisobotlar',
-  demo: 'Aerial demo',
+  demo: '3D Uchastka',
 };
 
 const pageIds = new Set(Object.keys(pageTitles));
@@ -288,7 +288,15 @@ function AppContent() {
 
   const openPresentation = useCallback((apartment) => {
     navigate('demo');
-    if (apartment?.id) showToast(`${apartment.id} uchun aerial taqdimot ochildi`);
+    if (apartment?.id) showToast(`${apartment.id} uchun 3D uchastka ochildi`);
+  }, [navigate, showToast]);
+
+  const openShowroom = useCallback((blockId) => {
+    navigate('showroom');
+    const blockNumber = String(blockId ?? '').match(/\d+/)?.[0] || String(blockId ?? '');
+    showToast(blockNumber
+      ? `${blockNumber}-blok tanlandi. Umumiy xonadonlar ro‘yxati ochildi; blok filtri qo‘llanmadi.`
+      : 'Umumiy xonadonlar ro‘yxati ochildi.');
   }, [navigate, showToast]);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
@@ -412,12 +420,13 @@ function AppContent() {
   const searchResultCount = searchGroups.reduce((sum, group) => sum + group.total, 0);
   const hasSearchQuery = searchQuery.trim().length >= 2;
   const isPresentationPage = presentationPages.has(activePage);
-  const ctaTarget = isPresentationPage ? 'leads' : 'showroom';
-  const ctaLabel = isPresentationPage ? 'Xonadon sotish' : '3D Showroom';
+  const isDemoPage = activePage === 'demo';
+  const ctaTarget = isDemoPage ? 'leads' : 'demo';
+  const ctaLabel = isDemoPage ? 'Xonadon sotish' : '3D Uchastka';
 
   const chooseSearchResult = (result) => {
     navigate(result.page);
-    if (result.page === 'showroom') showToast(`${result.title} · 3D Showroom ochildi`);
+    if (result.page === 'showroom') showToast(`${result.title} · Xonadonlar bo‘limi ochildi`);
   };
 
   const chooseNotification = (notification) => {
@@ -459,7 +468,7 @@ function AppContent() {
       case 'reports':
         return <SalesReportsPage showToast={showToast} />;
       case 'demo':
-        return <DemoPage showToast={showToast} focus={focusMode} onToggleFocus={toggleFocus} onOpenShowroom={openPresentation} />;
+        return <DemoPage showToast={showToast} focus={focusMode} onToggleFocus={toggleFocus} onOpenShowroom={openShowroom} />;
       default:
         return <SalesDashboard onNavigate={navigate} showToast={showToast} />;
     }
@@ -607,8 +616,8 @@ function AppContent() {
               )}
             </div>
 
-            <button type="button" className="shell-primary-button shell-topbar-cta" onClick={() => navigate(ctaTarget)} title={isPresentationPage ? 'Sotuv voronkasiga o‘tish' : 'Interaktiv 3D Showroomni ochish'}>
-              {isPresentationPage ? <Plus size={17} /> : <Box size={17} />}<span>{ctaLabel}</span>
+            <button type="button" className="shell-primary-button shell-topbar-cta" onClick={() => navigate(ctaTarget)} title={isDemoPage ? 'Sotuv voronkasiga o‘tish' : 'Interaktiv 3D uchastkani ochish'}>
+              {isDemoPage ? <Plus size={17} /> : <Box size={17} />}<span>{ctaLabel}</span>
             </button>
           </div>
         </header>
@@ -620,7 +629,7 @@ function AppContent() {
       {modal === 'help' && (
         <ShellDialog eyebrow="TOVOQSOY RESIDENCE · QISQA QO‘LLANMA" title="Sotuv CRM qanday ishlaydi?" onClose={closeModal}>
           <div className="shell-help-list">
-            <article><span><Box size={19} /></span><div><h3>Xonadonni 3D Showroomda tanlang</h3><p>Aerial maketda A, B yoki C binosini bosing. Shaxmatka va ro‘yxatda qavat, xonalar soni hamda holat bo‘yicha variantlarni solishtiring.</p></div></article>
+            <article><span><Box size={19} /></span><div><h3>3D uchastkada blokni tanlang</h3><p>Interaktiv maketda blokni tanlab, “Xonadonlarni ko‘rish” orqali umumiy shaxmatkaga o‘ting. Ro‘yxatda qavat, xonalar soni hamda holat bo‘yicha variantlarni solishtiring.</p></div></article>
             <article><span><Target size={19} /></span><div><h3>Murojaatni sotuvgacha olib boring</h3><p>Lid kartasini bosqichlar orasida o‘tkazing, keyingi aloqa sanasini belgilang. Mijozlar bo‘limida aloqa va qiziqish tarixini yangilang.</p></div></article>
             <article><span><FileText size={19} /></span><div><h3>Bron, shartnoma va to‘lovni nazorat qiling</h3><p>Bron depoziti va muddatini kuzating, shartnoma holatini yangilang, qabul qilingan to‘lov uchun kvitansiya yarating.</p></div></article>
             <article><span><Search size={19} /></span><div><h3>Umumiy qidiruvdan foydalaning</h3><p>Yuqoridagi qidiruvga ism, telefon, lid ID yoki xonadon raqamini yozing. Klaviaturada “/” yoki Ctrl + K tugmasi ham qidiruvni ochadi.</p></div></article>

@@ -1,0 +1,971 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Box,
+  Building2,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileText,
+  Image as ImageIcon,
+  Info,
+  Layers,
+  LoaderCircle,
+  Maximize2,
+  Minimize2,
+  MousePointer2,
+  Pause,
+  Play,
+  RotateCcw,
+  X,
+} from 'lucide-react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { createResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
+import './residence3D.css';
+
+const REFERENCE_IMAGES = [
+  {
+    src: '/images/residence-aerial-hd.jpg',
+    label: 'Aerial',
+    title: 'Umumiy me’moriy kompozitsiya',
+    description: 'To‘rt blok, landshaftli ichki hovli va yashil atrof-muhit.',
+  },
+  {
+    src: '/images/residence-exterior.jpg',
+    label: 'Fasad',
+    title: 'Premium fasad detallari',
+    description: 'Vertikal oq ramkalar, baland oynalar va to‘q akcentlar.',
+  },
+  {
+    src: '/images/residence-courtyard.jpg',
+    label: 'Hovli',
+    title: 'Ichki hovli muhiti',
+    description: 'Piyodalar yo‘laklari, yashil maydonlar va dam olish zonalar.',
+  },
+];
+
+const CAMERA_PRESETS = [
+  { id: 'aerial', label: 'Aerial' },
+  { id: 'courtyard', label: 'Hovli' },
+  { id: 'facade', label: 'Fasad' },
+  { id: 'perspective', label: '3D' },
+];
+
+function getBlockKey(block) {
+  return String(block?.id ?? block?.blockId ?? block?.number ?? '');
+}
+
+function getBlockNumber(block) {
+  return getBlockKey(block).match(/\d+/)?.[0] || getBlockKey(block);
+}
+
+function getBlockName(block) {
+  return block?.name || block?.title || block?.label || `${getBlockNumber(block)}-blok`;
+}
+
+function getBlockDimension(block, axis) {
+  const dimensions = block?.dimensions || block?.size || {};
+  return block?.[axis] ?? dimensions?.[axis] ?? dimensions?.[axis === 'width' ? 0 : 1];
+}
+
+function getTypicalUnits(block) {
+  return block?.typicalUnits
+    ?? block?.unitsPerFloor
+    ?? block?.unitsPerTypicalFloor
+    ?? block?.typicalFloorUnits
+    ?? block?.apartmentsPerFloor
+    ?? '—';
+}
+
+function getPdfPath(block, drawings = []) {
+  const explicitPath = block?.pdf || block?.pdfPath || block?.arPdf || block?.drawingPdf;
+  if (explicitPath) return explicitPath;
+  const drawingPdf = drawings.find((drawing) => /\.pdf(?:$|[?#])/i.test(drawing.src));
+  if (drawingPdf) return drawingPdf.src;
+  const number = getBlockNumber(block);
+  return number ? `/documents/${number}-blok-AR.pdf` : '/documents/bosh-reja.pdf';
+}
+
+function getBlockDrawings(block) {
+  const source = block?.drawings
+    ?? block?.drawingPaths
+    ?? block?.arDrawings
+    ?? block?.drawingsAR
+    ?? block?.drawing
+    ?? [];
+  const flattened = Array.isArray(source) ? source.flat(Infinity) : [source];
+
+  return flattened.flatMap((entry, index) => {
+    if (!entry) return [];
+    if (typeof entry === 'object' && !entry.src && !entry.path && !entry.url) {
+      const labels = { floor1: '1-qavat', typical: 'Typical qavat', facade: 'Fasad', materials: 'Materiallar' };
+      return Object.entries(entry).flatMap(([key, value]) => (
+        typeof value === 'string' ? [{ src: value, label: labels[key] || key }] : []
+      ));
+    }
+    const src = typeof entry === 'string' ? entry : entry.src || entry.path || entry.url;
+    if (!src) return [];
+    return [{
+      src,
+      label: typeof entry === 'object' && entry.label ? entry.label : `${index + 1}-chizma`,
+    }];
+  }).filter((drawing, index, drawings) => drawings.findIndex((item) => item.src === drawing.src) === index);
+}
+
+function readObjectBlockId(object) {
+  const value = object?.userData?.blockId
+    ?? object?.userData?.buildingId
+    ?? object?.userData?.blockID
+    ?? object?.userData?.block?.id;
+  return value === undefined || value === null ? null : String(value);
+}
+
+function findBlockGroup(root, blockId) {
+  if (!root || blockId === null || blockId === undefined) return null;
+  const key = String(blockId);
+  let result = null;
+  root.traverse((object) => {
+    if (!result && readObjectBlockId(object) === key) result = object;
+  });
+  return result;
+}
+
+function getBuildingsBounds(root) {
+  const bounds = new THREE.Box3();
+  let found = false;
+  RESIDENCE_BLOCKS.forEach((block) => {
+    const group = findBlockGroup(root, getBlockKey(block));
+    if (!group) return;
+    bounds.union(new THREE.Box3().setFromObject(group));
+    found = true;
+  });
+  return found ? bounds : new THREE.Box3().setFromObject(root);
+}
+
+function getCameraPose(preset, bounds) {
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const span = Math.max(size.x, size.z, 45);
+  const target = center.clone();
+  target.y = Math.max(4, center.y * 0.65);
+  const position = center.clone();
+
+  switch (preset) {
+    case 'courtyard':
+      position.add(new THREE.Vector3(span * 0.04, Math.max(10, size.y * 0.7), span * 0.52));
+      target.y = Math.max(3, center.y * 0.42);
+      break;
+    case 'facade':
+      position.add(new THREE.Vector3(span * 0.03, Math.max(10, size.y * 0.55), span * 1.02));
+      target.y = Math.max(5, center.y * 0.62);
+      break;
+    case 'perspective':
+      position.add(new THREE.Vector3(span * 0.7, span * 0.43, span * 0.74));
+      break;
+    case 'aerial':
+    default:
+      position.add(new THREE.Vector3(span * 0.62, span * 0.78, span * 0.72));
+      break;
+  }
+
+  return { position, target };
+}
+
+function disposeScene(scene) {
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+
+  scene.traverse((object) => {
+    if (object.isInstancedMesh) object.dispose();
+    if (object.geometry) geometries.add(object.geometry);
+    if (object.material) {
+      const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
+      objectMaterials.forEach((material) => materials.add(material));
+    }
+    if (object.shadow?.dispose) object.shadow.dispose();
+  });
+
+  materials.forEach((material) => {
+    Object.values(material).forEach((value) => {
+      if (value?.isTexture) textures.add(value);
+    });
+  });
+  textures.forEach((texture) => texture.dispose());
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => material.dispose());
+}
+
+function downloadGlb(data, fileName) {
+  const blob = new Blob([data], { type: 'model/gltf-binary' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function formatMetric(value) {
+  return typeof value === 'number' ? value.toLocaleString('uz-UZ', { maximumFractionDigits: 1 }) : value;
+}
+
+export default function Residence3D({ showToast, onOpenShowroom, focus = false, onToggleFocus }) {
+  const canvasRef = useRef(null);
+  const stageRef = useRef(null);
+  const sceneRef = useRef(null);
+  const cameraRef = useRef(null);
+  const controlsRef = useRef(null);
+  const modelRootRef = useRef(null);
+  const boundsRef = useRef(null);
+  const resizeRef = useRef(null);
+  const resumeRenderingRef = useRef(null);
+  const cameraTweenRef = useRef(null);
+  const activeTabRef = useRef('3d');
+  const reducedMotionRef = useRef(false);
+  const hoveredIdRef = useRef(null);
+  const drawingDialogRef = useRef(null);
+  const localToastTimerRef = useRef(null);
+  const [status, setStatus] = useState('loading');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [selectedId, setSelectedId] = useState(() => RESIDENCE_BLOCKS[0]?.id ?? RESIDENCE_BLOCKS[0]?.blockId ?? null);
+  const [hoveredId, setHoveredId] = useState(null);
+  const [activePreset, setActivePreset] = useState('aerial');
+  const [activeTab, setActiveTab] = useState('3d');
+  const [referenceIndex, setReferenceIndex] = useState(0);
+  const [autoRotate, setAutoRotate] = useState(() => (
+    typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ));
+  const [reducedMotion, setReducedMotion] = useState(() => (
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ));
+  const [exporting, setExporting] = useState(null);
+  const [drawingOpen, setDrawingOpen] = useState(false);
+  const [drawingIndex, setDrawingIndex] = useState(0);
+  const [localNotice, setLocalNotice] = useState('');
+  const drawingTitleId = useId();
+
+  const selectedBlock = useMemo(() => (
+    RESIDENCE_BLOCKS.find((block) => getBlockKey(block) === String(selectedId)) || null
+  ), [selectedId]);
+  const hoveredBlock = useMemo(() => (
+    RESIDENCE_BLOCKS.find((block) => getBlockKey(block) === String(hoveredId)) || null
+  ), [hoveredId]);
+  const selectedDrawings = useMemo(() => {
+    if (!selectedBlock) return [];
+    const drawings = getBlockDrawings(selectedBlock);
+    if (drawings.length) return drawings;
+    return [{ src: getPdfPath(selectedBlock), label: 'AR chizma' }];
+  }, [selectedBlock]);
+  const selectedPdf = useMemo(() => getPdfPath(selectedBlock, selectedDrawings), [selectedBlock, selectedDrawings]);
+  const referenceImage = REFERENCE_IMAGES[referenceIndex];
+  const activeDrawing = selectedDrawings[drawingIndex] || selectedDrawings[0];
+
+  const notify = useCallback((message) => {
+    if (typeof showToast === 'function') {
+      showToast(message);
+      return;
+    }
+    window.clearTimeout(localToastTimerRef.current);
+    setLocalNotice(message);
+    localToastTimerRef.current = window.setTimeout(() => setLocalNotice(''), 4000);
+  }, [showToast]);
+
+  const updateHovered = useCallback((blockId) => {
+    if (hoveredIdRef.current === blockId) return;
+    hoveredIdRef.current = blockId;
+    setHoveredId(blockId);
+  }, []);
+
+  const selectBlock = useCallback((blockId) => {
+    setSelectedId(blockId);
+    setActiveTab('3d');
+    setDrawingOpen(false);
+  }, []);
+
+  const applyPreset = useCallback((preset) => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    const bounds = boundsRef.current;
+    if (!camera || !controls || !bounds) return;
+    const pose = getCameraPose(preset, bounds);
+    setActivePreset(preset);
+    setAutoRotate(false);
+    if (reducedMotionRef.current) {
+      camera.position.copy(pose.position);
+      controls.target.copy(pose.target);
+      controls.update();
+      cameraTweenRef.current = null;
+    } else {
+      cameraTweenRef.current = pose;
+    }
+  }, []);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+    if (activeTab === '3d') resumeRenderingRef.current?.();
+  }, [activeTab]);
+
+  useEffect(() => {
+    reducedMotionRef.current = reducedMotion;
+    if (reducedMotion) setAutoRotate(false);
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const handleChange = (event) => setReducedMotion(event.matches);
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(localToastTimerRef.current), []);
+
+  useEffect(() => {
+    if (controlsRef.current) {
+      controlsRef.current.autoRotate = autoRotate && activeTab === '3d' && status === 'ready' && !reducedMotion;
+    }
+  }, [autoRotate, activeTab, status, reducedMotion]);
+
+  useEffect(() => {
+    resizeRef.current?.();
+  }, [focus]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return undefined;
+
+    let renderer;
+    let controls;
+    let scene;
+    let disposeCreatedModel;
+    let pickTargets = [];
+    let animationFrame = 0;
+    let resizeObserver;
+    let disposed = false;
+    let contextAvailable = true;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerStart = null;
+
+    const updateHoverCursor = (blockId) => {
+      updateHovered(blockId);
+      canvas.style.cursor = blockId ? 'pointer' : 'grab';
+    };
+
+    const raycastBuilding = (event) => {
+      const root = modelRootRef.current;
+      if (!root) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, cameraRef.current);
+      const hits = raycaster.intersectObjects(pickTargets.length ? pickTargets : root.children, true);
+      for (const hit of hits) {
+        let object = hit.object;
+        while (object && object !== root) {
+          const blockId = readObjectBlockId(object);
+          if (blockId !== null && RESIDENCE_BLOCKS.some((block) => getBlockKey(block) === blockId)) return blockId;
+          object = object.parent;
+        }
+      }
+      return null;
+    };
+
+    const handlePointerDown = (event) => {
+      if (event.button !== 0) return;
+      pointerStart = { x: event.clientX, y: event.clientY };
+      canvas.style.cursor = 'grabbing';
+    };
+
+    const handlePointerMove = (event) => {
+      if (event.buttons) {
+        updateHoverCursor(null);
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
+      updateHoverCursor(raycastBuilding(event));
+    };
+
+    const handlePointerUp = (event) => {
+      if (event.button !== 0) return;
+      const distance = pointerStart ? Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) : Infinity;
+      pointerStart = null;
+      const blockId = raycastBuilding(event);
+      updateHoverCursor(blockId);
+      if (distance <= 5 && blockId !== null) selectBlock(blockId);
+    };
+
+    const handlePointerLeave = () => {
+      pointerStart = null;
+      updateHoverCursor(null);
+    };
+
+    const handleContextLost = (event) => {
+      event.preventDefault();
+      contextAvailable = false;
+      window.cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
+      setErrorMessage('WebGL aloqasi uzildi. HD renderlarni ko‘rishingiz yoki sahifani qayta yuklab, 3D maketni tiklashingiz mumkin.');
+      setStatus('error');
+    };
+
+    const handleContextRestored = () => {
+      contextAvailable = true;
+      setErrorMessage('');
+      setStatus('ready');
+      resumeRenderingRef.current?.();
+    };
+
+    const handleControlStart = () => {
+      cameraTweenRef.current = null;
+      setActivePreset(null);
+    };
+
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#c8d4d5');
+      scene.fog = new THREE.Fog('#c8d4d5', 115, 275);
+      sceneRef.current = scene;
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
+      cameraRef.current = camera;
+
+      controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.enablePan = true;
+      controls.enableZoom = true;
+      controls.minDistance = 12;
+      controls.maxDistance = 210;
+      controls.minPolarAngle = 0.12;
+      controls.maxPolarAngle = Math.PI / 2.06;
+      controls.autoRotateSpeed = 0.55;
+      controls.autoRotate = autoRotate && !reducedMotionRef.current;
+      controls.addEventListener('start', handleControlStart);
+      controlsRef.current = controls;
+
+      const hemisphere = new THREE.HemisphereLight(0xf4f8ff, 0x596451, 2.25);
+      scene.add(hemisphere);
+      const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
+      sun.position.set(-48, 74, 38);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.camera.left = -95;
+      sun.shadow.camera.right = 95;
+      sun.shadow.camera.top = 95;
+      sun.shadow.camera.bottom = -95;
+      sun.shadow.camera.near = 1;
+      sun.shadow.camera.far = 230;
+      sun.shadow.bias = -0.00025;
+      sun.shadow.normalBias = 0.025;
+      scene.add(sun);
+
+      const createdModel = createResidenceModel();
+      const root = createdModel?.isObject3D
+        ? createdModel
+        : createdModel?.root || createdModel?.group || createdModel?.scene || createdModel?.model;
+      if (!root?.isObject3D) throw new Error('Residence model did not return a THREE.Object3D root.');
+      disposeCreatedModel = typeof createdModel?.dispose === 'function' ? createdModel.dispose : null;
+      modelRootRef.current = root;
+      scene.add(root);
+      pickTargets = RESIDENCE_BLOCKS.map((block) => findBlockGroup(root, getBlockKey(block))).filter(Boolean);
+
+      const bounds = getBuildingsBounds(root);
+      boundsRef.current = bounds;
+      const initialPose = getCameraPose('aerial', bounds);
+      camera.position.copy(initialPose.position);
+      controls.target.copy(initialPose.target);
+      controls.update();
+
+      const resize = () => {
+        if (disposed) return;
+        const { width, height } = stage.getBoundingClientRect();
+        if (!width || !height) return;
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(Math.max(1, width), Math.max(1, height), false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      };
+      resizeRef.current = resize;
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(resize);
+        resizeObserver.observe(stage);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      canvas.addEventListener('pointerdown', handlePointerDown);
+      canvas.addEventListener('pointermove', handlePointerMove);
+      canvas.addEventListener('pointerup', handlePointerUp);
+      canvas.addEventListener('pointercancel', handlePointerLeave);
+      canvas.addEventListener('pointerleave', handlePointerLeave);
+      canvas.addEventListener('webglcontextlost', handleContextLost);
+      canvas.addEventListener('webglcontextrestored', handleContextRestored);
+
+      const animate = () => {
+        animationFrame = 0;
+        if (disposed || !contextAvailable || activeTabRef.current !== '3d') return;
+        const tween = cameraTweenRef.current;
+        if (tween) {
+          camera.position.lerp(tween.position, 0.085);
+          controls.target.lerp(tween.target, 0.085);
+          if (camera.position.distanceTo(tween.position) < 0.035 && controls.target.distanceTo(tween.target) < 0.035) {
+            camera.position.copy(tween.position);
+            controls.target.copy(tween.target);
+            cameraTweenRef.current = null;
+          }
+        }
+        controls.update();
+        renderer.render(scene, camera);
+        animationFrame = window.requestAnimationFrame(animate);
+      };
+      resumeRenderingRef.current = () => {
+        if (disposed || !contextAvailable || activeTabRef.current !== '3d' || animationFrame) return;
+        animationFrame = window.requestAnimationFrame(animate);
+      };
+      renderer.render(scene, camera);
+      setStatus('ready');
+      resumeRenderingRef.current();
+    } catch (error) {
+      console.error('TOVOQSOY WebGL viewer initialization failed:', error);
+      setErrorMessage('WebGL ishga tushmadi. Brauzerda hardware acceleration yoqilganini tekshiring; loyihani HD renderlarda ko‘rishda davom etishingiz mumkin.');
+      setStatus('error');
+    }
+
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(animationFrame);
+      resizeObserver?.disconnect();
+      if (resizeRef.current) window.removeEventListener('resize', resizeRef.current);
+      resizeRef.current = null;
+      resumeRenderingRef.current = null;
+      if (controls) {
+        controls.removeEventListener('start', handleControlStart);
+        controls.dispose();
+      }
+      canvas.removeEventListener('pointerdown', handlePointerDown);
+      canvas.removeEventListener('pointermove', handlePointerMove);
+      canvas.removeEventListener('pointerup', handlePointerUp);
+      canvas.removeEventListener('pointercancel', handlePointerLeave);
+      canvas.removeEventListener('pointerleave', handlePointerLeave);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+      const modelRoot = modelRootRef.current;
+      if (modelRoot && disposeCreatedModel) {
+        scene?.remove(modelRoot);
+        disposeCreatedModel();
+      }
+      if (scene) disposeScene(scene);
+      if (renderer) {
+        renderer.renderLists.dispose();
+        renderer.dispose();
+      }
+      sceneRef.current = null;
+      cameraRef.current = null;
+      controlsRef.current = null;
+      modelRootRef.current = null;
+      boundsRef.current = null;
+      cameraTweenRef.current = null;
+      pickTargets = [];
+    };
+  }, [selectBlock, updateHovered]);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const root = modelRootRef.current;
+    if (!scene || !root || status !== 'ready' || selectedId === null) return undefined;
+    const group = findBlockGroup(root, selectedId);
+    if (!group) return undefined;
+    const helper = new THREE.BoxHelper(group, 0xd7b777);
+    helper.material.transparent = true;
+    helper.material.opacity = 0.72;
+    helper.material.depthTest = false;
+    helper.renderOrder = 4;
+    scene.add(helper);
+    return () => {
+      scene.remove(helper);
+      helper.geometry.dispose();
+      helper.material.dispose();
+    };
+  }, [selectedId, status]);
+
+  useEffect(() => {
+    if (!drawingOpen) return undefined;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const dialog = drawingDialogRef.current;
+    const focusableSelector = 'button:not(:disabled), a[href], [tabindex="0"]';
+    dialog?.querySelector(focusableSelector)?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDrawingOpen(false);
+        return;
+      }
+      if (event.key === 'ArrowRight' && selectedDrawings.length > 1) {
+        setDrawingIndex((index) => (index + 1) % selectedDrawings.length);
+        return;
+      }
+      if (event.key === 'ArrowLeft' && selectedDrawings.length > 1) {
+        setDrawingIndex((index) => (index - 1 + selectedDrawings.length) % selectedDrawings.length);
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+      const focusable = [...dialog.querySelectorAll(focusableSelector)];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, [drawingOpen, selectedDrawings.length]);
+
+  const exportModel = async (scope) => {
+    const root = modelRootRef.current;
+    if (!root || exporting) return;
+    const target = scope === 'block' ? findBlockGroup(root, selectedId) : root;
+    if (!target) {
+      notify('Tanlangan bino modelini topib bo‘lmadi. Boshqa blokni tanlang.');
+      return;
+    }
+
+    setExporting(scope);
+    try {
+      target.updateWorldMatrix(true, true);
+      const exportTarget = target.clone(true);
+      exportTarget.matrixAutoUpdate = false;
+      exportTarget.matrix.copy(target.matrixWorld);
+      exportTarget.updateMatrixWorld(true);
+      const exporter = new GLTFExporter();
+      const data = await exporter.parseAsync(exportTarget, { binary: true, onlyVisible: true });
+      exportTarget.clear();
+      const suffix = scope === 'block' ? `${getBlockNumber(selectedBlock)}-blok` : 'umumiy-maket';
+      downloadGlb(data, `tovoqsoy-${suffix}.glb`);
+      notify(scope === 'block' ? `${getBlockName(selectedBlock)} GLB faylga eksport qilindi.` : 'Umumiy 3D maket GLB faylga eksport qilindi.');
+    } catch (error) {
+      console.error('TOVOQSOY GLB export failed:', error);
+      notify('GLB eksportni yakunlab bo‘lmadi. Qaytadan urinib ko‘ring.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const openDrawings = () => {
+    setDrawingIndex(0);
+    setDrawingOpen(true);
+  };
+
+  const handleCanvasKeyDown = (event) => {
+    const number = Number(event.key);
+    if (number >= 1 && number <= RESIDENCE_BLOCKS.length) {
+      event.preventDefault();
+      selectBlock(RESIDENCE_BLOCKS[number - 1].id ?? RESIDENCE_BLOCKS[number - 1].blockId);
+    } else if (event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      applyPreset('aerial');
+    } else if (event.key.toLowerCase() === 'a' && !reducedMotion) {
+      event.preventDefault();
+      setAutoRotate((current) => !current);
+    }
+  };
+
+  const handleTabKeyDown = (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const nextTab = event.key === 'Home'
+      ? '3d'
+      : event.key === 'End'
+        ? 'reference'
+        : activeTab === '3d' ? 'reference' : '3d';
+    setActiveTab(nextTab);
+    const tabs = event.currentTarget.querySelectorAll('[role="tab"]');
+    tabs[nextTab === '3d' ? 0 : 1]?.focus();
+  };
+
+  const width = getBlockDimension(selectedBlock, 'width');
+  const depth = getBlockDimension(selectedBlock, 'depth');
+  const dimensions = width && depth ? `${formatMetric(width)} × ${formatMetric(depth)} m` : 'AR chizma asosida';
+
+  return (
+    <section className={`residence3d ${focus ? 'residence3d--focus' : ''}`} aria-label="TOVOQSOY Residence WebGL 3D showroom">
+      <header className="r3d-header">
+        <div className="r3d-heading">
+          <span className="r3d-heading-mark"><Box size={22} strokeWidth={1.5} /></span>
+          <div>
+            <span className="r3d-eyebrow">TOVOQSOY RESIDENCE · INTERACTIVE MASTERPLAN</span>
+            <h1>Makonni har tomondan kashf eting.</h1>
+            <p>Interaktiv WebGL demonstratsiya · BIM modeli emas · AR gabaritlari asosida</p>
+          </div>
+        </div>
+        <div className="r3d-header-actions">
+          <span className="r3d-live-badge"><i /> REAL-TIME 3D</span>
+          <button
+            type="button"
+            className="r3d-button r3d-button--quiet"
+            onClick={() => exportModel('site')}
+            disabled={status !== 'ready' || Boolean(exporting)}
+            title="Butun 3D maketni GLB formatida yuklab olish"
+          >
+            {exporting === 'site' ? <LoaderCircle className="r3d-spin" size={16} /> : <Download size={16} />}
+            3D .GLB
+          </button>
+          <button type="button" className="r3d-icon-button" onClick={onToggleFocus} aria-label={focus ? 'To‘liq ekrandan chiqish' : 'To‘liq ekran'} title={focus ? 'Kichraytirish' : 'To‘liq ekran'}>
+            {focus ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </button>
+        </div>
+      </header>
+
+      <div className="r3d-workspace">
+        <div className="r3d-main-column">
+          <div className="r3d-viewbar">
+            <div className="r3d-tabs" role="tablist" aria-label="Ko‘rinish turi" onKeyDown={handleTabKeyDown}>
+              <button type="button" role="tab" aria-selected={activeTab === '3d'} aria-controls="r3d-3d-panel" tabIndex={activeTab === '3d' ? 0 : -1} className={activeTab === '3d' ? 'is-active' : ''} onClick={() => setActiveTab('3d')}>
+                <Box size={15} /> 3D maket
+              </button>
+              <button type="button" role="tab" aria-selected={activeTab === 'reference'} aria-controls="r3d-reference-panel" tabIndex={activeTab === 'reference' ? 0 : -1} className={activeTab === 'reference' ? 'is-active' : ''} onClick={() => setActiveTab('reference')}>
+                <ImageIcon size={15} /> HD referens
+              </button>
+            </div>
+            {activeTab === '3d' && (
+              <div className="r3d-camera-presets" aria-label="Kamera ko‘rinishlari">
+                <Camera size={15} />
+                {CAMERA_PRESETS.map((preset) => (
+                  <button key={preset.id} type="button" className={activePreset === preset.id ? 'is-active' : ''} aria-pressed={activePreset === preset.id} onClick={() => applyPreset(preset.id)} disabled={status !== 'ready'}>
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div
+            className={`r3d-stage ${activeTab === 'reference' ? 'r3d-stage--reference' : ''}`}
+            ref={stageRef}
+            id={activeTab === '3d' ? 'r3d-3d-panel' : undefined}
+            role={activeTab === '3d' ? 'tabpanel' : undefined}
+            aria-label={activeTab === '3d' ? 'Interaktiv 3D maket' : undefined}
+          >
+            <canvas
+              ref={canvasRef}
+              className="r3d-canvas"
+              tabIndex={status === 'ready' && activeTab === '3d' ? 0 : -1}
+              aria-label="Interaktiv TOVOQSOY 3D maketi"
+              aria-describedby="r3d-canvas-instructions"
+              onKeyDown={handleCanvasKeyDown}
+            />
+
+            {activeTab === '3d' && status === 'ready' && (
+              <>
+                <div className="r3d-stage-topline">
+                  <span className="r3d-scene-label"><Layers size={14} /> 4 BLOK · 5 QAVAT · YAGONA HOVLI</span>
+                  <span className={`r3d-hover-label ${hoveredBlock ? 'is-visible' : ''}`}>
+                    {hoveredBlock ? `${getBlockName(hoveredBlock)} · tanlash uchun bosing` : 'Binoni tanlang'}
+                  </span>
+                </div>
+                <div className="r3d-building-buttons" aria-label="Bino bo‘yicha tanlash">
+                  {RESIDENCE_BLOCKS.map((block, index) => {
+                    const key = getBlockKey(block);
+                    return (
+                      <button
+                        type="button"
+                        key={key}
+                        className={String(selectedId) === key ? 'is-active' : ''}
+                        aria-pressed={String(selectedId) === key}
+                        onClick={() => selectBlock(block.id ?? block.blockId)}
+                      >
+                        <span>0{index + 1}</span>
+                        <strong>{getBlockName(block)}</strong>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="r3d-stage-controls">
+                  <button
+                    type="button"
+                    className={autoRotate ? 'is-active' : ''}
+                    onClick={() => setAutoRotate((current) => !current)}
+                    aria-pressed={autoRotate}
+                    aria-label={autoRotate ? 'Avtomatik aylanishni to‘xtatish' : 'Avtomatik aylanishni yoqish'}
+                    title={reducedMotion ? 'Qisqartirilgan harakat rejimida avtomatik aylanish o‘chiq' : 'Avtomatik aylanish · A'}
+                    disabled={reducedMotion}
+                  >
+                    {autoRotate ? <Pause size={16} /> : <Play size={16} />}
+                  </button>
+                  <button type="button" onClick={() => applyPreset('aerial')} aria-label="Kamerani tiklash" title="Kamerani tiklash · R">
+                    <RotateCcw size={16} />
+                  </button>
+                </div>
+              </>
+            )}
+
+            {activeTab === '3d' && status === 'loading' && (
+              <div className="r3d-loading" role="status">
+                <span className="r3d-loading-orbit"><Box size={26} /></span>
+                <strong>3D maket tayyorlanmoqda</strong>
+                <p>Geometriya, materiallar va yorug‘lik yuklanmoqda…</p>
+              </div>
+            )}
+
+            {activeTab === '3d' && status === 'error' && (
+              <div className="r3d-webgl-fallback" role="alert">
+                <img src="/images/residence-aerial-hd.jpg" alt="TOVOQSOY Residence umumiy HD aerial renderi" />
+                <div className="r3d-fallback-message">
+                  <Info size={22} />
+                  <div><strong>3D ko‘rinish vaqtincha mavjud emas</strong><p>{errorMessage}</p></div>
+                  <button type="button" className="r3d-button r3d-button--light" onClick={() => setActiveTab('reference')}>HD renderlarni ochish <ArrowUpRight size={16} /></button>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'reference' && (
+              <div className="r3d-reference" id="r3d-reference-panel" role="tabpanel" aria-label="HD me’moriy renderlar">
+                <div className="r3d-reference-main">
+                  <img src={referenceImage.src} alt={referenceImage.title} />
+                  <div className="r3d-reference-caption">
+                    <span>0{referenceIndex + 1} / 0{REFERENCE_IMAGES.length} · HD REFERENCE</span>
+                    <h2>{referenceImage.title}</h2>
+                    <p>{referenceImage.description}</p>
+                  </div>
+                  <span className="r3d-hd-badge">HD</span>
+                </div>
+                <div className="r3d-reference-thumbs" aria-label="HD renderni tanlash">
+                  {REFERENCE_IMAGES.map((image, index) => (
+                    <button type="button" key={image.src} className={referenceIndex === index ? 'is-active' : ''} aria-pressed={referenceIndex === index} onClick={() => setReferenceIndex(index)}>
+                      <img src={image.src} alt="" />
+                      <span><small>0{index + 1}</small>{image.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <footer className="r3d-viewer-footer">
+            <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
+            <span>1–4 bino tanlash · A avto-aylanish · R reset</span>
+          </footer>
+        </div>
+
+        <aside className="r3d-info-panel" aria-live="polite">
+          {selectedBlock ? (
+            <>
+              <div className="r3d-selection-heading">
+                <span className="r3d-selection-number">0{getBlockNumber(selectedBlock)}</span>
+                <div><span>TANLANGAN BINO</span><h2>{getBlockName(selectedBlock)}</h2></div>
+                <span className="r3d-selected-dot" />
+              </div>
+              <p className="r3d-selection-description">{selectedBlock.description || 'Oq vertikal ramkalar, baland oynalar, to‘q fasad akcentlari va hovli manzarali balkonlar.'}</p>
+              <dl className="r3d-block-stats">
+                <div><dt>Qavatlar</dt><dd>{selectedBlock.floors || selectedBlock.floorCount || 5} qavat</dd></div>
+                <div><dt>Typical qavat</dt><dd>{getTypicalUnits(selectedBlock)} xonadon</dd></div>
+                <div className="is-wide"><dt>Blok o‘lchami</dt><dd>{dimensions}</dd></div>
+                <div><dt>Tom belgisi</dt><dd>+{formatMetric(selectedBlock.roofHeight || 16.8)} m</dd></div>
+                <div><dt>1-qavat</dt><dd>+{formatMetric(selectedBlock.groundElevation || 0.9)} m</dd></div>
+              </dl>
+              <div className="r3d-selection-actions">
+                <button type="button" className="r3d-button r3d-button--primary" onClick={() => onOpenShowroom?.(selectedBlock.id ?? selectedBlock.blockId)} disabled={!onOpenShowroom}>
+                  <Building2 size={17} /> Xonadonlarni ko‘rish <ArrowUpRight size={16} />
+                </button>
+                <button type="button" className="r3d-button r3d-button--secondary" onClick={openDrawings} disabled={!selectedDrawings.length}>
+                  <FileText size={16} /> AR chizma
+                </button>
+                <a className="r3d-button r3d-button--secondary" href={selectedPdf} target="_blank" rel="noreferrer">
+                  PDF hujjat <ArrowUpRight size={15} />
+                </a>
+                <button type="button" className="r3d-button r3d-button--download" onClick={() => exportModel('block')} disabled={status !== 'ready' || Boolean(exporting)}>
+                  {exporting === 'block' ? <LoaderCircle className="r3d-spin" size={16} /> : <Download size={16} />}
+                  {exporting === 'block' ? 'Eksport qilinmoqda…' : 'Tanlangan blok · .GLB'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="r3d-empty-selection">
+              <Building2 size={28} />
+              <span>INTERAKTIV MAKET</span>
+              <h2>Ko‘rinadigan binoni tanlang</h2>
+              <p>Blokni 3D maketda bosing yoki pastdagi raqamlangan tugmalardan foydalaning.</p>
+            </div>
+          )}
+          <div className="r3d-model-note"><Info size={15} /><p><strong>Demonstratsiya · BIM emas</strong>World layout va mayda detallar vizual interpretatsiya. Aniq o‘lchamlar AR chizmalarida.</p></div>
+        </aside>
+      </div>
+
+      {drawingOpen && selectedBlock && activeDrawing && (
+        <div className="r3d-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setDrawingOpen(false)}>
+          <section className="r3d-drawing-dialog" ref={drawingDialogRef} role="dialog" aria-modal="true" aria-labelledby={drawingTitleId}>
+            <header className="r3d-dialog-header">
+              <div><span>ARXITEKTURA · {getBlockName(selectedBlock)}</span><h2 id={drawingTitleId}>AR chizmalar</h2></div>
+              <div>
+                <a className="r3d-button r3d-button--secondary" href={selectedPdf} target="_blank" rel="noreferrer"><FileText size={16} /> PDF <ArrowUpRight size={14} /></a>
+                <button type="button" className="r3d-icon-button" onClick={() => setDrawingOpen(false)} aria-label="AR chizmalarni yopish"><X size={19} /></button>
+              </div>
+            </header>
+            <div className="r3d-drawing-body">
+              {selectedDrawings.length > 1 && (
+                <nav className="r3d-drawing-nav" aria-label="Chizma sahifalari">
+                  {selectedDrawings.map((drawing, index) => (
+                    <button type="button" key={drawing.src} className={drawingIndex === index ? 'is-active' : ''} aria-pressed={drawingIndex === index} onClick={() => setDrawingIndex(index)}>
+                      {/\.pdf(?:$|[?#])/i.test(drawing.src) ? <FileText size={21} /> : <img src={drawing.src} alt="" />}
+                      <span>{drawing.label}</span>
+                    </button>
+                  ))}
+                </nav>
+              )}
+              <div className="r3d-drawing-viewer">
+                {/\.pdf(?:$|[?#])/i.test(activeDrawing.src) ? (
+                  <iframe src={`${activeDrawing.src}#view=FitH`} title={`${getBlockName(selectedBlock)} AR chizma PDF`} />
+                ) : (
+                  <img src={activeDrawing.src} alt={`${getBlockName(selectedBlock)} · ${activeDrawing.label}`} />
+                )}
+                {selectedDrawings.length > 1 && (
+                  <div className="r3d-drawing-pagination">
+                    <button type="button" onClick={() => setDrawingIndex((drawingIndex - 1 + selectedDrawings.length) % selectedDrawings.length)} aria-label="Oldingi chizma"><ChevronLeft size={18} /></button>
+                    <span>{drawingIndex + 1} / {selectedDrawings.length} · {activeDrawing.label}</span>
+                    <button type="button" onClick={() => setDrawingIndex((drawingIndex + 1) % selectedDrawings.length)} aria-label="Keyingi chizma"><ChevronRight size={18} /></button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {localNotice && <div className="r3d-local-toast" role="status">{localNotice}<button type="button" onClick={() => setLocalNotice('')} aria-label="Xabarni yopish"><X size={15} /></button></div>}
+    </section>
+  );
+}
