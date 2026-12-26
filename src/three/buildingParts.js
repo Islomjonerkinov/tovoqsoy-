@@ -227,7 +227,7 @@ function hipRoofGeometry(width, depth, height) {
 function addRoof(group, batch, resources, block) {
   const overhangWidth = block.width + 0.9;
   const overhangDepth = block.depth + 0.9;
-  const roofHeight = block.id === '2' || block.id === '4' ? 2.8 : 2.55;
+  const roofHeight = block.roofHeight ?? (block.id === '2' || block.id === '4' ? 2.8 : 2.55);
   const roof = new THREE.Mesh(
     hipRoofGeometry(overhangWidth, overhangDepth, roofHeight),
     resources.materials.roof,
@@ -313,6 +313,19 @@ export function buildBuilding(block, resources) {
     floorBases: [...RESIDENCE_LEVELS.floorBases],
     roofElevation: RESIDENCE_LEVELS.roof,
     footprintAccuracy: 'visual-interpretation-no-cad-vertices',
+    dimensionsSource: block.dimensionsSource,
+    widthDepthAccuracy: block.dimensionsSource === 'AR' ? 'AR-width-depth' : 'visual-interpretation-not-AR',
+    brFootprintAreaM2: block.brFootprintAreaM2,
+    brFootprintAreaDisplayM2: block.brFootprintAreaDisplayM2,
+    visualVariantOf: block.visualVariantOf,
+    clusterId: block.clusterId,
+    connectedTo: block.connectedTo,
+    attachment: block.attach,
+    planBounds: block.planBounds,
+    brTableFloorCount: block.brTableFloorCount,
+    floorCountConfirmed: block.floorCountConfirmed,
+    visualFloorCount: block.visualFloorCount,
+    documentSource: block.dimensionsSource === 'AR' ? 'block-AR' : 'shared-BR-fallback',
     pdf: block.pdf,
     drawings: block.drawings,
   };
@@ -440,19 +453,14 @@ function addPlayground(batch, x, z, variant) {
   }
 }
 
-function addCars(batch, group, resources) {
+function addCars(batch, group, resources, carPositions) {
   const wheelMatrices = [];
-  const carPositions = [];
-  for (const z of [-25.5, 25.5]) {
-    [-7.9, -5.2, -2.5, 2.5, 5.2, 7.9].forEach((x, index) => {
-      carPositions.push({ x, z, rotation: z > 0 ? Math.PI : 0, color: CAR_COLORS[(index + (z > 0 ? 2 : 0)) % CAR_COLORS.length] });
-    });
-  }
-  carPositions.forEach(({ x, z, rotation, color }) => {
+  carPositions.forEach(({ x, z, rotation, color }, index) => {
+    const carColor = color || CAR_COLORS[index % CAR_COLORS.length];
     batch.add('tire', x, 0.34, z, 1.62, 0.25, 3.45, rotation);
-    batch.add(color, x, 0.62, z, 1.78, 0.55, 4.05, rotation);
+    batch.add(carColor, x, 0.62, z, 1.78, 0.55, 4.05, rotation);
     batch.add('glass', x, 1.04, z - 0.12, 1.53, 0.55, 2.1, rotation);
-    batch.add(color, x, 1.35, z - 0.12, 1.48, 0.09, 1.82, rotation);
+    batch.add(carColor, x, 1.35, z - 0.12, 1.48, 0.09, 1.82, rotation);
     batch.add('frame', x, 0.64, z + 2.04, 1.25, 0.13, 0.045, rotation);
     for (const wx of [-0.91, 0.91]) {
       for (const wz of [-1.32, 1.32]) {
@@ -477,18 +485,23 @@ function addCars(batch, group, resources) {
   group.add(wheels);
 }
 
-function addTrees(group, resources) {
+function addTrees(group, resources, site, clusters) {
   const positions = [];
-  for (let z = -34; z <= 34; z += 8.5) {
-    positions.push([-44.5, z], [44.5, z]);
+  for (let z = site.minZ + 15; z <= site.maxZ - 15; z += 10) {
+    positions.push([site.minX + 11, z], [site.maxX - 11, z]);
   }
-  for (let x = -36; x <= 36; x += 9) {
-    positions.push([x, -40.5], [x, 40.5]);
+  for (let x = site.minX + 14; x <= site.maxX - 14; x += 11) {
+    if (Math.abs(x) > 10) positions.push([x, site.minZ + 12]);
   }
-  for (const z of [-29, -9, 9, 29]) {
-    positions.push([-12.25, z], [12.25, z]);
-  }
-  positions.push([-11.2, -11], [11.2, -11], [-11.2, 11], [11.2, 11]);
+  positions.push([-7.4, site.minZ + 17], [7.4, site.minZ + 17]);
+  clusters.forEach(({ courtyard }) => {
+    for (const side of [-1, 1]) {
+      positions.push([
+        courtyard.x + side * (courtyard.width / 2 - 1.2),
+        courtyard.minZ + 4.2,
+      ]);
+    }
+  });
 
   const random = seededRandom(1701);
   const trunk = new THREE.InstancedMesh(resources.treeTrunk, resources.materials.trunk, positions.length);
@@ -523,70 +536,104 @@ function addTrees(group, resources) {
   }
 }
 
-function addPerimeter(batch) {
-  for (const x of [-47.5, 47.5]) {
-    batch.add('concrete', x, 0.48, 0, 0.28, 0.95, 88);
-    batch.add('railing', x, 1.12, 0, 0.08, 0.08, 88);
+function addPerimeter(batch, site) {
+  const minX = site.minX + 1;
+  const maxX = site.maxX - 1;
+  const minZ = site.minZ + 1;
+  const maxZ = site.maxZ - 1;
+  const centerZ = (minZ + maxZ) / 2;
+  const depth = maxZ - minZ;
+  for (const x of [minX, maxX]) {
+    batch.add('concrete', x, 0.43, centerZ, 0.28, 0.85, depth);
+    batch.add('railing', x, 1.02, centerZ, 0.08, 0.08, depth);
   }
-  for (const z of [-43.5, 43.5]) {
-    for (const x of [-31, 31]) {
-      batch.add('concrete', x, 0.48, z, 31, 0.95, 0.28);
-      batch.add('railing', x, 1.12, z, 31, 0.08, 0.08);
+  for (const z of [minZ, maxZ]) {
+    for (const [start, end] of [[minX, -5.8], [5.8, maxX]]) {
+      batch.add('concrete', (start + end) / 2, 0.43, z, end - start, 0.85, 0.28);
+      batch.add('railing', (start + end) / 2, 1.02, z, end - start, 0.08, 0.08);
     }
+    for (const x of [-5.8, 5.8]) batch.add('dark', x, 0.9, z, 0.55, 1.8, 0.55);
   }
-  for (let z = -42; z <= 42; z += 7) {
-    for (const x of [-47.5, 47.5]) batch.add('dark', x, 0.75, z, 0.46, 1.5, 0.46);
+  for (let z = minZ + 3; z <= maxZ - 3; z += 8) {
+    for (const x of [minX, maxX]) batch.add('dark', x, 0.75, z, 0.46, 1.5, 0.46);
   }
 }
 
-export function buildSite(resources) {
+function buildCentralRoad(resources, layout) {
+  const { centralRoad, site } = layout;
   const group = new THREE.Group();
-  group.name = 'residence-site';
+  group.name = 'central-access-road';
   group.userData = {
-    type: 'site',
+    type: 'road',
+    role: 'central-road-between-connected-clusters',
     units: 'meters',
-    layoutAccuracy: 'D3 aerial kompozitsiyasiga yaqin vizual interpretatsiya; AR joylashuv chizmasi emas.',
-    playgrounds: 2,
-    gazebos: 6,
+    width: centralRoad.width,
+    carriagewayBounds: centralRoad,
+    surface: 'asphalt',
+    dashedLaneMarkings: true,
+    kerb: true,
+    entrances: centralRoad.entrances,
   };
   const batch = new BoxBatch(group, resources);
-  batch.add('earth', 0, -0.24, 0, 150, 0.3, 140);
-  batch.add('grass', 0, -0.07, 0, 97, 0.2, 90);
-  batch.add('asphalt', 0, 0.015, -40.5, 96, 0.12, 5.5);
-  batch.add('asphalt', 0, 0.015, 40.5, 96, 0.12, 5.5);
-  batch.add('asphalt', -42.5, 0.015, 0, 5.5, 0.12, 82);
-  batch.add('asphalt', 42.5, 0.015, 0, 5.5, 0.12, 82);
-  for (const x of [-15.5, 15.5]) batch.add('asphalt', x, 0.04, 0, 5.5, 0.13, 78);
-  for (const z of [-18, 0, 18]) batch.add('asphalt', 0, 0.045, z, 36.5, 0.13, z === 0 ? 5 : 5.5);
-  for (const z of [-34, 34]) batch.add('asphalt', 0, 0.05, z, 7.2, 0.14, 20);
-
-  batch.add('lawn', 0, 0.14, 0, 23.5, 0.18, 31.5);
-  for (const x of [-11.7, 11.7]) batch.add('paving', x, 0.18, 0, 1.35, 0.18, 33.5);
-  for (const z of [-15.7, 15.7]) batch.add('paving', 0, 0.18, z, 24.7, 0.18, 1.35);
-  batch.add('paving', 0, 0.22, 0, 2.0, 0.16, 31.5);
-  batch.add('paving', 0, 0.22, 0, 23.5, 0.16, 1.8);
-  for (const x of [-20.3, 20.3]) batch.add('paving', x, 0.11, 0, 1.5, 0.16, 75);
-
-  for (const z of [-25.5, 25.5]) {
-    for (const x of [-5.2, 5.2]) batch.add('asphalt', x, 0.11, z, 8.3, 0.12, 6.1);
-    for (const x of [-9.25, -6.55, -3.85, -1.15, 1.15, 3.85, 6.55, 9.25]) {
-      batch.add('roadLine', x, 0.185, z, 0.065, 0.025, 5.3);
-    }
-    for (const x of [-5.2, 5.2]) batch.add('roadLine', x, 0.185, z + (z > 0 ? 2.65 : -2.65), 8.15, 0.025, 0.065);
+  const centerZ = (centralRoad.minZ + centralRoad.maxZ) / 2;
+  const length = centralRoad.maxZ - centralRoad.minZ;
+  batch.add('asphalt', 0, 0.035, centerZ, centralRoad.width, 0.13, length);
+  for (let z = centralRoad.minZ + 3; z <= centralRoad.maxZ - 3; z += 6) {
+    batch.add('roadLine', 0, 0.115, z, 0.12, 0.025, 2.8);
   }
-  for (let z = -36; z <= 36; z += 6) {
-    for (const x of [-15.5, 15.5]) batch.add('roadLine', x, 0.125, z, 0.09, 0.025, 2.3);
+  const kerbMinZ = site.minZ + 10;
+  const kerbMaxZ = site.maxZ - 10;
+  const kerbLength = kerbMaxZ - kerbMinZ;
+  const kerbCenterZ = (kerbMinZ + kerbMaxZ) / 2;
+  for (const side of [-1, 1]) {
+    batch.add('concrete', side * 5.15, 0.17, kerbCenterZ, 0.3, 0.3, kerbLength);
+    batch.add('paving', side * 6.45, 0.09, kerbCenterZ, 2.2, 0.16, kerbLength);
+    batch.add('roadLine', side * 4.55, 0.115, kerbCenterZ, 0.08, 0.025, kerbLength);
   }
+  batch.flush('central-road');
+  return group;
+}
 
-  addPlayground(batch, -5.25, -5.0, 0);
-  addPlayground(batch, 5.25, 5.0, 1);
+function addParkingLot(batch, carPositions, x, z, colorOffset) {
+  const columns = 8;
+  const spacing = 2.7;
+  const width = columns * spacing + 0.6;
+  const left = x - columns * spacing / 2;
+  batch.add('asphalt', x, 0.08, z, width, 0.12, 6.4);
+  for (let column = 0; column <= columns; column += 1) {
+    batch.add('roadLine', left + column * spacing, 0.16, z, 0.065, 0.025, 5.5);
+  }
+  batch.add('roadLine', x, 0.16, z + 2.75, columns * spacing, 0.025, 0.065);
+  for (let column = 0; column < columns; column += 1) {
+    carPositions.push({
+      x: left + (column + 0.5) * spacing,
+      z,
+      rotation: Math.PI,
+      color: CAR_COLORS[(column + colorOffset) % CAR_COLORS.length],
+    });
+  }
+}
+
+function addCourtyards(batch, group, resources, clusters) {
   const gazeboPositions = [];
-  for (const z of [-12.1, 12.1]) {
-    for (const x of [-7, 0, 7]) {
-      addGazebo(batch, x, z);
-      gazeboPositions.push([x, z]);
+  clusters.forEach(({ courtyard }, index) => {
+    const { x, z, width, depth, minZ, maxZ } = courtyard;
+    batch.add('lawn', x, 0.12, z, width, 0.16, depth);
+    for (const side of [-1, 1]) {
+      batch.add('paving', x + side * width / 2, 0.18, z, 1.0, 0.16, depth + 1);
+      batch.add('paving', x, 0.18, z + side * depth / 2, width + 1, 0.16, 1.0);
     }
-  }
+    batch.add('paving', x, 0.2, z, 1.35, 0.16, depth);
+    batch.add('paving', x, 0.2, z, width, 0.16, 1.35);
+    addPlayground(batch, x, minZ + 4.5, index);
+    for (const side of [-1, 1]) {
+      const gazeboX = x + side * (width / 2 - 3);
+      const gazeboZ = maxZ - 4;
+      addGazebo(batch, gazeboX, gazeboZ);
+      gazeboPositions.push([gazeboX, gazeboZ]);
+      batch.add('wood', x + side * (width / 2 - 1.8), 0.58, z, 0.52, 0.16, 2.35);
+    }
+  });
   const gazeboRoofs = new THREE.InstancedMesh(resources.gazeboRoof, resources.materials.roof, gazeboPositions.length);
   gazeboPositions.forEach(([x, z], index) => {
     transform.position.set(x, 3.42, z);
@@ -595,24 +642,82 @@ export function buildSite(resources) {
     transform.updateMatrix();
     gazeboRoofs.setMatrixAt(index, transform.matrix);
   });
-  gazeboRoofs.name = 'site-six-gazebo-hip-roofs';
+  gazeboRoofs.name = 'site-courtyard-gazebo-hip-roofs';
   gazeboRoofs.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   gazeboRoofs.instanceMatrix.needsUpdate = true;
   gazeboRoofs.castShadow = true;
   gazeboRoofs.computeBoundingBox();
   gazeboRoofs.computeBoundingSphere();
   group.add(gazeboRoofs);
+}
 
-  addCars(batch, group, resources);
-  addPerimeter(batch);
+export function buildSite(resources, layout) {
+  const { site, clusters, centralRoad } = layout;
+  const group = new THREE.Group();
+  group.name = 'residence-site';
+  group.userData = {
+    type: 'site',
+    units: 'meters',
+    layoutAccuracy: 'D3 aerial kompozitsiyasiga yaqin vizual interpretatsiya; AR joylashuv chizmasi emas.',
+    connectedClusterIds: clusters.map((cluster) => cluster.id),
+    centralRoad: centralRoad,
+    playgrounds: 2,
+    gazebos: 4,
+    parkingSpaces: clusters.length * 8,
+  };
+  const batch = new BoxBatch(group, resources);
+  const centerX = (site.minX + site.maxX) / 2;
+  const centerZ = (site.minZ + site.maxZ) / 2;
+  const siteWidth = site.maxX - site.minX;
+  const siteDepth = site.maxZ - site.minZ;
+  batch.add('earth', centerX, -0.24, centerZ, siteWidth + 36, 0.3, siteDepth + 36);
+  batch.add('grass', centerX, -0.07, centerZ, siteWidth, 0.2, siteDepth);
+
+  const horizontalRoadWidth = siteWidth - 10;
+  const verticalRoadDepth = siteDepth - 10;
+  for (const z of [site.minZ + 5, site.maxZ - 5]) {
+    batch.add('asphalt', centerX, 0.015, z, horizontalRoadWidth, 0.12, 6.5);
+    for (let x = site.minX + 12; x <= site.maxX - 12; x += 7) {
+      if (Math.abs(x) > 7) batch.add('roadLine', x, 0.09, z, 2.5, 0.025, 0.09);
+    }
+  }
+  for (const x of [site.minX + 5, site.maxX - 5]) {
+    batch.add('asphalt', x, 0.015, centerZ, 6.5, 0.12, verticalRoadDepth);
+    for (let z = site.minZ + 12; z <= site.maxZ - 12; z += 7) {
+      batch.add('roadLine', x, 0.09, z, 0.09, 0.025, 2.5);
+    }
+  }
+  for (const z of [site.minZ + 8.55, site.maxZ - 8.55]) {
+    for (const [start, end] of [[site.minX + 9, -5.6], [5.6, site.maxX - 9]]) {
+      batch.add('concrete', (start + end) / 2, 0.13, z, end - start, 0.24, 0.25);
+    }
+  }
+  for (const x of [site.minX + 8.55, site.maxX - 8.55]) {
+    batch.add('concrete', x, 0.13, centerZ, 0.25, 0.24, siteDepth - 20);
+  }
+
+  group.add(buildCentralRoad(resources, layout));
+  addCourtyards(batch, group, resources, clusters);
+  const carPositions = [];
+  clusters.forEach((cluster, index) => {
+    const parkingX = (cluster.bounds.minX + cluster.bounds.maxX) / 2;
+    addParkingLot(batch, carPositions, parkingX, site.maxZ - 13, index * 2);
+  });
+  addCars(batch, group, resources, carPositions);
+  addPerimeter(batch, site);
+
   for (const [x, z, width, depth, height] of [
-    [-58, -27, 12, 24, 6], [-59, 10, 14, 22, 4.5], [59, -18, 13, 27, 7],
-    [58, 24, 16, 20, 5], [-27, -55, 23, 10, 5.5], [25, 55, 25, 11, 4],
+    [site.minX - 12, centerZ - 24, 12, 24, 6],
+    [site.minX - 13, centerZ + 16, 14, 22, 4.5],
+    [site.maxX + 12, centerZ - 18, 13, 27, 7],
+    [site.maxX + 13, centerZ + 23, 16, 20, 5],
+    [centerX - 34, site.minZ - 12, 23, 10, 5.5],
+    [centerX + 31, site.minZ - 12, 25, 11, 4],
   ]) {
     batch.add('context', x, height / 2 - 0.05, z, width, height, depth);
     batch.add('roof', x, height + 0.08, z, width + 0.35, 0.18, depth + 0.35);
   }
   batch.flush('site');
-  addTrees(group, resources);
+  addTrees(group, resources, site, clusters);
   return group;
 }

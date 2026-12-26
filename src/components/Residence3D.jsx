@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Box,
@@ -27,12 +27,20 @@ import { createResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel'
 import { assetUrl } from '../utils/assets';
 import './residence3D.css';
 
+const SHARED_BR_PDF = assetUrl('/documents/1-albom-BR.pdf');
+const SHARED_BR_MASTERPLAN = assetUrl('/drawings/masterplan.png');
+const BR_FOOTPRINT_AREAS = Object.freeze({ 5: 485, 6: 749, 7: 520, 8: 485 });
+const CONNECTED_GROUPS = Object.freeze([
+  { id: '1-4', label: '1-guruh', range: '1–4', blockIds: ['1', '2', '3', '4'] },
+  { id: '5-8', label: '2-guruh', range: '5–8', blockIds: ['5', '6', '7', '8'] },
+]);
+
 const REFERENCE_IMAGES = [
   {
     src: assetUrl('/images/residence-aerial-hd.jpg'),
     label: 'Aerial',
     title: 'Umumiy me’moriy kompozitsiya',
-    description: 'To‘rt blok, landshaftli ichki hovli va yashil atrof-muhit.',
+    description: '1–4 va 5–8 bloklarning ikki birlashtirilgan guruhi, oralarida avtomobil yo‘li.',
   },
   {
     src: assetUrl('/images/residence-exterior.jpg'),
@@ -81,37 +89,88 @@ function getTypicalUnits(block) {
     ?? '—';
 }
 
+function hasArSource(block) {
+  return ['1', '2', '3', '4'].includes(getBlockNumber(block));
+}
+
+function getConnectedGroup(block) {
+  const number = getBlockNumber(block);
+  return CONNECTED_GROUPS.find((group) => group.id === String(block?.clusterId ?? ''))
+    || CONNECTED_GROUPS.find((group) => group.blockIds.includes(number))
+    || null;
+}
+
+function getFootprintArea(block) {
+  const configured = block?.brFootprintAreaM2
+    ?? block?.footprintArea
+    ?? block?.brFootprintArea
+    ?? block?.footprint
+    ?? block?.brFootprint
+    ?? block?.areas?.footprint
+    ?? block?.br?.footprintArea
+    ?? block?.br?.footprint;
+  const value = typeof configured === 'object' ? configured?.area ?? configured?.value : configured;
+  const numericValue = typeof value === 'string' ? Number(value.replace(',', '.')) : value;
+  if (Number.isFinite(numericValue)) return numericValue;
+  return BR_FOOTPRINT_AREAS[Number(getBlockNumber(block))] ?? null;
+}
+
+function getMasterplanPath(block) {
+  const source = block?.brMasterplan
+    ?? block?.masterplan
+    ?? block?.masterplanPath
+    ?? block?.br?.masterplan
+    ?? block?.sharedBR?.masterplan;
+  if (typeof source === 'string') return source;
+  return source?.src || source?.path || source?.url || SHARED_BR_MASTERPLAN;
+}
+
 function getPdfPath(block, drawings = []) {
-  const explicitPath = block?.pdf || block?.pdfPath || block?.arPdf || block?.drawingPdf;
+  if (!block) return SHARED_BR_PDF;
+  const isAr = hasArSource(block);
+  const explicitPath = isAr
+    ? block.pdf || block.pdfPath || block.arPdf || block.drawingPdf
+    : block.brPdf || block.sharedBrPdf || block.sharedBRPdf || block.sharedPdf || block.br?.pdf || block.sharedBR?.pdf || block.pdf;
   if (explicitPath) return explicitPath;
   const drawingPdf = drawings.find((drawing) => /\.pdf(?:$|[?#])/i.test(drawing.src));
   if (drawingPdf) return drawingPdf.src;
   const number = getBlockNumber(block);
-  return number ? assetUrl(`/documents/${number}-blok-AR.pdf`) : assetUrl('/documents/bosh-reja.pdf');
+  return isAr && number ? assetUrl(`/documents/${number}-blok-AR.pdf`) : SHARED_BR_PDF;
 }
 
 function getBlockDrawings(block) {
-  const source = block?.drawings
-    ?? block?.drawingPaths
-    ?? block?.arDrawings
-    ?? block?.drawingsAR
-    ?? block?.drawing
-    ?? [];
+  const isAr = hasArSource(block);
+  const source = isAr
+    ? block?.drawings ?? block?.drawingPaths ?? block?.arDrawings ?? block?.drawingsAR ?? block?.drawing ?? []
+    : block?.brDrawings ?? block?.sharedDrawings ?? block?.br?.drawings ?? block?.sharedBR?.drawings ?? block?.drawings ?? block?.drawing ?? [];
   const flattened = Array.isArray(source) ? source.flat(Infinity) : [source];
 
   return flattened.flatMap((entry, index) => {
     if (!entry) return [];
     if (typeof entry === 'object' && !entry.src && !entry.path && !entry.url) {
-      const labels = { floor1: '1-qavat', typical: 'Typical qavat', facade: 'Fasad', materials: 'Materiallar' };
-      return Object.entries(entry).flatMap(([key, value]) => (
-        typeof value === 'string' ? [{ src: value, label: labels[key] || key }] : []
-      ));
+      const labels = {
+        floor1: '1-qavat',
+        typical: 'Tipik qavat',
+        facade: 'Fasad',
+        facadeReference: 'BR fasad referensi',
+        materials: 'Materiallar',
+        masterplan: 'BR umumiy reja',
+        plan: 'BR umumiy reja',
+        brPlan: 'BR umumiy reja',
+      };
+      return Object.entries(entry).flatMap(([key, value]) => {
+        if (typeof value === 'string') return [{ src: value, label: labels[key] || key }];
+        if (!value || typeof value !== 'object') return [];
+        const src = value.src || value.path || value.url;
+        return src ? [{ src, label: value.label || labels[key] || key }] : [];
+      });
     }
     const src = typeof entry === 'string' ? entry : entry.src || entry.path || entry.url;
     if (!src) return [];
+    const fallbackLabel = isAr ? `${index + 1}-chizma` : flattened.length === 1 ? 'BR umumiy reja' : `BR reja ${index + 1}`;
     return [{
       src,
-      label: typeof entry === 'object' && entry.label ? entry.label : `${index + 1}-chizma`,
+      label: typeof entry === 'object' && entry.label ? entry.label : fallbackLabel,
     }];
   }).filter((drawing, index, drawings) => drawings.findIndex((item) => item.src === drawing.src) === index);
 }
@@ -146,7 +205,7 @@ function getBuildingsBounds(root) {
   return found ? bounds : new THREE.Box3().setFromObject(root);
 }
 
-function getCameraPose(preset, bounds) {
+function getCameraPose(preset, bounds, camera) {
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z, 45);
@@ -172,7 +231,16 @@ function getCameraPose(preset, bounds) {
       break;
   }
 
-  return { position, target };
+  const offset = position.sub(target);
+  if (camera && preset !== 'courtyard') {
+    const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+    const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
+    const limitingFov = Math.max(0.1, Math.min(verticalFov, horizontalFov));
+    const fitDistance = (size.length() / 2 / Math.sin(limitingFov / 2)) * 1.06;
+    if (offset.length() < fitDistance) offset.setLength(fitDistance);
+  }
+
+  return { position: target.clone().add(offset), target };
 }
 
 function disposeScene(scene) {
@@ -261,7 +329,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     if (!selectedBlock) return [];
     const drawings = getBlockDrawings(selectedBlock);
     if (drawings.length) return drawings;
-    return [{ src: getPdfPath(selectedBlock), label: 'AR chizma' }];
+    return hasArSource(selectedBlock)
+      ? [{ src: getPdfPath(selectedBlock), label: 'AR chizma' }]
+      : [{ src: getMasterplanPath(selectedBlock), label: 'BR umumiy reja' }];
   }, [selectedBlock]);
   const selectedPdf = useMemo(() => getPdfPath(selectedBlock, selectedDrawings), [selectedBlock, selectedDrawings]);
   const referenceImage = REFERENCE_IMAGES[referenceIndex];
@@ -294,7 +364,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     const controls = controlsRef.current;
     const bounds = boundsRef.current;
     if (!camera || !controls || !bounds) return;
-    const pose = getCameraPose(preset, bounds);
+    const pose = getCameraPose(preset, bounds, camera);
     setActivePreset(preset);
     setAutoRotate(false);
     if (reducedMotionRef.current) {
@@ -493,10 +563,12 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
 
       const bounds = getBuildingsBounds(root);
       boundsRef.current = bounds;
-      const initialPose = getCameraPose('aerial', bounds);
-      camera.position.copy(initialPose.position);
-      controls.target.copy(initialPose.target);
-      controls.update();
+      const modelDiameter = Math.max(bounds.getSize(new THREE.Vector3()).length(), 45);
+      controls.maxDistance = Math.max(210, modelDiameter * 4);
+      camera.far = Math.max(600, modelDiameter * 8);
+      scene.fog.near = Math.max(115, modelDiameter * 0.85);
+      scene.fog.far = Math.max(275, modelDiameter * 3.5);
+      camera.updateProjectionMatrix();
 
       const resize = () => {
         if (disposed) return;
@@ -515,6 +587,10 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       }
       window.addEventListener('resize', resize);
       resize();
+      const initialPose = getCameraPose('aerial', bounds, camera);
+      camera.position.copy(initialPose.position);
+      controls.target.copy(initialPose.target);
+      controls.update();
 
       canvas.addEventListener('pointerdown', handlePointerDown);
       canvas.addEventListener('pointermove', handlePointerMove);
@@ -692,10 +768,12 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   };
 
   const handleCanvasKeyDown = (event) => {
-    const number = Number(event.key);
-    if (number >= 1 && number <= RESIDENCE_BLOCKS.length) {
+    const keyboardBlock = /^[1-8]$/.test(event.key)
+      ? RESIDENCE_BLOCKS.find((block) => getBlockNumber(block) === event.key)
+      : null;
+    if (keyboardBlock) {
       event.preventDefault();
-      selectBlock(RESIDENCE_BLOCKS[number - 1].id ?? RESIDENCE_BLOCKS[number - 1].blockId);
+      selectBlock(keyboardBlock.id ?? keyboardBlock.blockId);
     } else if (event.key.toLowerCase() === 'r') {
       event.preventDefault();
       applyPreset('aerial');
@@ -721,6 +799,19 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const width = getBlockDimension(selectedBlock, 'width');
   const depth = getBlockDimension(selectedBlock, 'depth');
   const dimensions = width && depth ? `${formatMetric(width)} × ${formatMetric(depth)} m` : 'AR chizma asosida';
+  const hasAr = hasArSource(selectedBlock);
+  const blockNumber = getBlockNumber(selectedBlock);
+  const connectedGroup = getConnectedGroup(selectedBlock);
+  const footprintArea = getFootprintArea(selectedBlock);
+  const floorCount = hasAr
+    ? selectedBlock?.floors ?? selectedBlock?.floorCount ?? 5
+    : selectedBlock?.visualFloorCount ?? selectedBlock?.visualFloors ?? selectedBlock?.floors ?? selectedBlock?.floorCount ?? 5;
+  const unconfirmedTableFloorCount = !hasAr && (selectedBlock?.floorCountConfirmed === false || blockNumber === '8')
+    ? selectedBlock?.brTableFloorCount ?? 1
+    : null;
+  const roofElevation = selectedBlock?.roofElevation ?? selectedBlock?.eaveElevation ?? 16.8;
+  const groundElevation = selectedBlock?.groundElevation ?? 0.9;
+  const typicalUnits = getTypicalUnits(selectedBlock);
 
   return (
     <section className={`residence3d ${focus ? 'residence3d--focus' : ''}`} aria-label="TOVOQSOY Residence WebGL 3D showroom">
@@ -730,7 +821,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           <div>
             <span className="r3d-eyebrow">TOVOQSOY RESIDENCE · INTERACTIVE MASTERPLAN</span>
             <h1>Makonni har tomondan kashf eting.</h1>
-            <p>Interaktiv WebGL demonstratsiya · BIM modeli emas · AR gabaritlari asosida</p>
+            <p>Interaktiv WebGL demonstratsiya · BIM emas · 1–4 AR o‘lcham / 5–8 BR footprint</p>
           </div>
         </div>
         <div className="r3d-header-actions">
@@ -793,27 +884,44 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             {activeTab === '3d' && status === 'ready' && (
               <>
                 <div className="r3d-stage-topline">
-                  <span className="r3d-scene-label"><Layers size={14} /> 4 BLOK · 5 QAVAT · YAGONA HOVLI</span>
+                  <span className="r3d-scene-label"><Layers size={14} /> 8 BLOK · 2 BIRLASHTIRILGAN GURUH</span>
                   <span className={`r3d-hover-label ${hoveredBlock ? 'is-visible' : ''}`}>
                     {hoveredBlock ? `${getBlockName(hoveredBlock)} · tanlash uchun bosing` : 'Binoni tanlang'}
                   </span>
                 </div>
-                <div className="r3d-building-buttons" aria-label="Bino bo‘yicha tanlash">
-                  {RESIDENCE_BLOCKS.map((block, index) => {
-                    const key = getBlockKey(block);
-                    return (
-                      <button
-                        type="button"
-                        key={key}
-                        className={String(selectedId) === key ? 'is-active' : ''}
-                        aria-pressed={String(selectedId) === key}
-                        onClick={() => selectBlock(block.id ?? block.blockId)}
-                      >
-                        <span>0{index + 1}</span>
-                        <strong>{getBlockName(block)}</strong>
-                      </button>
-                    );
-                  })}
+                <div className="r3d-building-selector" aria-label="Birlashtirilgan blok guruhlari">
+                  {CONNECTED_GROUPS.map((group, groupIndex) => (
+                    <Fragment key={group.id}>
+                      <div className="r3d-building-group" aria-label={`${group.range} bloklar · birlashtirilgan guruh`}>
+                        <span className="r3d-building-group-label">{group.label} · {group.range} BIRLASHTIRILGAN</span>
+                        <div className="r3d-building-buttons">
+                          {RESIDENCE_BLOCKS.filter((block) => group.blockIds.includes(getBlockNumber(block))).map((block) => {
+                            const key = getBlockKey(block);
+                            const number = getBlockNumber(block);
+                            return (
+                              <button
+                                type="button"
+                                key={key}
+                                className={String(selectedId) === key ? 'is-active' : ''}
+                                aria-pressed={String(selectedId) === key}
+                                aria-keyshortcuts={number}
+                                aria-label={`${getBlockName(block)} · ${group.range} birlashtirilgan guruh`}
+                                onClick={() => selectBlock(block.id ?? block.blockId)}
+                              >
+                                <span>{number.padStart(2, '0')}</span>
+                                <strong>{getBlockName(block)}</strong>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {groupIndex === 0 && (
+                        <div className="r3d-road-separator" role="separator" aria-label="Guruhlar orasida avtomobil o‘tadigan yo‘l">
+                          <span>AVTO YO‘L</span>
+                        </div>
+                      )}
+                    </Fragment>
+                  ))}
                 </div>
                 <div className="r3d-stage-controls">
                   <button
@@ -878,7 +986,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
 
           <footer className="r3d-viewer-footer">
             <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
-            <span>1–4 bino tanlash · A avto-aylanish · R reset</span>
+            <span>1–8 blok tanlash · A avto-aylanish · R reset</span>
           </footer>
         </div>
 
@@ -886,27 +994,42 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           {selectedBlock ? (
             <>
               <div className="r3d-selection-heading">
-                <span className="r3d-selection-number">0{getBlockNumber(selectedBlock)}</span>
+                <span className="r3d-selection-number">{blockNumber.padStart(2, '0')}</span>
                 <div><span>TANLANGAN BINO</span><h2>{getBlockName(selectedBlock)}</h2></div>
                 <span className="r3d-selected-dot" />
               </div>
-              <p className="r3d-selection-description">{selectedBlock.description || 'Oq vertikal ramkalar, baland oynalar, to‘q fasad akcentlari va hovli manzarali balkonlar.'}</p>
+              <p className="r3d-selection-description">{selectedBlock.description || (hasAr
+                ? 'Oq vertikal ramkalar, baland oynalar, to‘q fasad akcentlari va hovli manzarali balkonlar.'
+                : 'BR bosh rejasidagi blok footprint maydoni asosida, bino hajmi va detallari vizual talqin qilingan.')}</p>
+              <div className="r3d-selection-layout">
+                <Layers size={14} />
+                <p><strong>{connectedGroup?.range} bloklar · birlashtirilgan guruh</strong><span>Ikki guruh orasida avtomobil o‘tadigan yo‘l bor.</span></p>
+              </div>
               <dl className="r3d-block-stats">
-                <div><dt>Qavatlar</dt><dd>{selectedBlock.floors || selectedBlock.floorCount || 5} qavat</dd></div>
-                <div><dt>Typical qavat</dt><dd>{getTypicalUnits(selectedBlock)} xonadon</dd></div>
-                <div className="is-wide"><dt>Blok o‘lchami</dt><dd>{dimensions}</dd></div>
-                <div><dt>Tom belgisi</dt><dd>+{formatMetric(selectedBlock.roofHeight || 16.8)} m</dd></div>
-                <div><dt>1-qavat</dt><dd>+{formatMetric(selectedBlock.groundElevation || 0.9)} m</dd></div>
+                <div>
+                  <dt>{hasAr ? 'Qavatlar' : 'Qavatlar · vizual talqin'}</dt>
+                  <dd>{floorCount} qavat{unconfirmedTableFloorCount !== null && <small>BR jadvalidagi “{unconfirmedTableFloorCount}” yozuvi tasdiqlanmagan</small>}</dd>
+                </div>
+                <div><dt>Tipik qavat</dt><dd>{typicalUnits === '—' ? '—' : `${typicalUnits} xonadon`}</dd></div>
+                <div className="is-wide">
+                  <dt>{hasAr ? 'AR aniq o‘lcham' : 'BR footprint maydoni'}</dt>
+                  <dd>
+                    {hasAr ? dimensions : footprintArea !== null ? `${formatMetric(footprintArea)} m²` : 'BR jadvali asosida'}
+                    {!hasAr && <small>Blok hajmi va gabaritlari vizual interpretatsiya</small>}
+                  </dd>
+                </div>
+                <div><dt>{hasAr ? 'Tom belgisi' : 'Tom · vizual'}</dt><dd>{!hasAr && '~'}{hasAr && '+'}{formatMetric(roofElevation)} m</dd></div>
+                <div><dt>{hasAr ? '1-qavat' : '1-qavat · vizual'}</dt><dd>{!hasAr && '~'}{hasAr && '+'}{formatMetric(groundElevation)} m</dd></div>
               </dl>
               <div className="r3d-selection-actions">
                 <button type="button" className="r3d-button r3d-button--primary" onClick={() => onOpenShowroom?.(selectedBlock.id ?? selectedBlock.blockId)} disabled={!onOpenShowroom}>
                   <Building2 size={17} /> Xonadonlarni ko‘rish <ArrowUpRight size={16} />
                 </button>
                 <button type="button" className="r3d-button r3d-button--secondary" onClick={openDrawings} disabled={!selectedDrawings.length}>
-                  <FileText size={16} /> AR chizma
+                  <FileText size={16} /> {hasAr ? 'AR chizma' : 'BR umumiy reja'}
                 </button>
                 <a className="r3d-button r3d-button--secondary" href={selectedPdf} target="_blank" rel="noreferrer">
-                  PDF hujjat <ArrowUpRight size={15} />
+                  {hasAr ? 'PDF hujjat' : '1-albom-BR.pdf'} <ArrowUpRight size={15} />
                 </a>
                 <button type="button" className="r3d-button r3d-button--download" onClick={() => exportModel('block')} disabled={status !== 'ready' || Boolean(exporting)}>
                   {exporting === 'block' ? <LoaderCircle className="r3d-spin" size={16} /> : <Download size={16} />}
@@ -922,7 +1045,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
               <p>Blokni 3D maketda bosing yoki pastdagi raqamlangan tugmalardan foydalaning.</p>
             </div>
           )}
-          <div className="r3d-model-note"><Info size={15} /><p><strong>Demonstratsiya · BIM emas</strong>World layout va mayda detallar vizual interpretatsiya. Aniq o‘lchamlar AR chizmalarida.</p></div>
+          <div className="r3d-model-note"><Info size={15} /><p><strong>Demonstratsiya · BIM emas</strong>{hasAr
+            ? '1–4 bloklarning AR o‘lchamlari hujjatdan. Joylashuv geometriyasi va mayda detallar vizual interpretatsiya.'
+            : '5–8 bloklarda BR footprint maydoni hujjatdan. Qavat soni, gabaritlar va bino detallari vizual talqin.'}</p></div>
         </aside>
       </div>
 
@@ -930,15 +1055,15 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         <div className="r3d-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setDrawingOpen(false)}>
           <section className="r3d-drawing-dialog" ref={drawingDialogRef} role="dialog" aria-modal="true" aria-labelledby={drawingTitleId}>
             <header className="r3d-dialog-header">
-              <div><span>ARXITEKTURA · {getBlockName(selectedBlock)}</span><h2 id={drawingTitleId}>AR chizmalar</h2></div>
+              <div><span>{hasAr ? 'ARXITEKTURA' : 'BOSH REJA'} · {getBlockName(selectedBlock)}</span><h2 id={drawingTitleId}>{hasAr ? 'AR chizmalar' : 'BR umumiy reja'}</h2></div>
               <div>
-                <a className="r3d-button r3d-button--secondary" href={selectedPdf} target="_blank" rel="noreferrer"><FileText size={16} /> PDF <ArrowUpRight size={14} /></a>
-                <button type="button" className="r3d-icon-button" onClick={() => setDrawingOpen(false)} aria-label="AR chizmalarni yopish"><X size={19} /></button>
+                <a className="r3d-button r3d-button--secondary" href={selectedPdf} target="_blank" rel="noreferrer"><FileText size={16} /> {hasAr ? 'PDF' : '1-albom-BR.pdf'} <ArrowUpRight size={14} /></a>
+                <button type="button" className="r3d-icon-button" onClick={() => setDrawingOpen(false)} aria-label={hasAr ? 'AR chizmalarni yopish' : 'BR umumiy rejasini yopish'}><X size={19} /></button>
               </div>
             </header>
             <div className="r3d-drawing-body">
               {selectedDrawings.length > 1 && (
-                <nav className="r3d-drawing-nav" aria-label="Chizma sahifalari">
+                <nav className="r3d-drawing-nav" aria-label={hasAr ? 'AR chizma sahifalari' : 'BR reja sahifalari'}>
                   {selectedDrawings.map((drawing, index) => (
                     <button type="button" key={drawing.src} className={drawingIndex === index ? 'is-active' : ''} aria-pressed={drawingIndex === index} onClick={() => setDrawingIndex(index)}>
                       {/\.pdf(?:$|[?#])/i.test(drawing.src) ? <FileText size={21} /> : <img src={drawing.src} alt="" />}
@@ -949,7 +1074,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
               )}
               <div className="r3d-drawing-viewer">
                 {/\.pdf(?:$|[?#])/i.test(activeDrawing.src) ? (
-                  <iframe src={`${activeDrawing.src}#view=FitH`} title={`${getBlockName(selectedBlock)} AR chizma PDF`} />
+                  <iframe src={`${activeDrawing.src}#view=FitH`} title={`${getBlockName(selectedBlock)} ${hasAr ? 'AR chizma' : 'BR hujjat'} PDF`} />
                 ) : (
                   <img src={activeDrawing.src} alt={`${getBlockName(selectedBlock)} · ${activeDrawing.label}`} />
                 )}
