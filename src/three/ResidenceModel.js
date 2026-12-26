@@ -22,50 +22,48 @@ const BLOCK_DEFINITIONS = [
   {
     id: '1', label: '1-blok', width: 23, depth: 19.6, floors: 5, unitsPerFloor: 6,
     brFootprintAreaM2: 421, dimensionsSource: 'AR', rotation: 0, mirrored: false,
-    clusterId: '1-4', pdf: assetUrl('/documents/1-blok-AR.pdf'), drawings: drawingSet('1'),
-    description: '1–4 klasterining shimoliy bog‘lami; AR gabariti 23 × 19.6 m, tipik qavatda 6 xonadon.',
+    clusterId: 'A', pdf: assetUrl('/documents/1-blok-AR.pdf'), drawings: drawingSet('1'),
+    description: 'A qatorining 4-blok qarshisidagi bog‘lami; AR gabariti 23 × 19.6 m, tipik qavatda 6 xonadon.',
   },
   {
     id: '2', label: '2-blok', width: 29.4, depth: 17.4, floors: 5, unitsPerFloor: 7,
-    brFootprintAreaM2: 490, dimensionsSource: 'AR', rotation: Math.PI / 2, mirrored: false,
-    clusterId: '1-4', attach: { to: '1', side: 'left', align: 'minZ' },
-    pdf: assetUrl('/documents/2-blok-AR.pdf'), drawings: drawingSet('2'),
-    description: '1-blokka devori bilan tutash g‘arbiy qanot; AR gabariti 29.4 × 17.4 m, tipik qavatda 7 xonadon.',
+    brFootprintAreaM2: 490, dimensionsSource: 'AR', rotation: 0, mirrored: false,
+    clusterId: 'A', pdf: assetUrl('/documents/2-blok-AR.pdf'), drawings: drawingSet('2'),
+    description: 'A qatorida 1 va 3-bloklar orasidagi to‘g‘ri bog‘lam; AR gabariti 29.4 × 17.4 m, tipik qavatda 7 xonadon.',
   },
   {
     id: '3', label: '3-blok', width: 23, depth: 19.6, floors: 5, unitsPerFloor: 6,
-    brFootprintAreaM2: 421, dimensionsSource: 'AR', rotation: Math.PI / 2, mirrored: true,
-    clusterId: '1-4', attach: { to: '2', side: 'front', align: 'centerX' },
-    pdf: assetUrl('/documents/3-blok-AR.pdf'), drawings: drawingSet('3'),
-    description: '1-blokning mirror varianti va 2-blok qanotining davomi; AR gabariti 23 × 19.6 m, tipik qavatda 6 xonadon.',
+    brFootprintAreaM2: 421, dimensionsSource: 'AR', rotation: 0, mirrored: false,
+    clusterId: 'A', pdf: assetUrl('/documents/3-blok-AR.pdf'), drawings: drawingSet('3'),
+    description: 'A qatorining 6-blok qarshisidagi yakuniy bog‘lami; AR gabariti 23 × 19.6 m, tipik qavatda 6 xonadon.',
   },
   {
     id: '4', label: '4-blok', width: 29.4, depth: 17.4, floors: 5, unitsPerFloor: 7,
     brFootprintAreaM2: 485.6, brFootprintAreaDisplayM2: 485, dimensionsSource: 'AR',
-    rotation: -Math.PI / 2, mirrored: false, clusterId: '1-4',
-    attach: { to: '1', side: 'right', align: 'minZ' },
+    rotation: 0, mirrored: false, clusterId: 'B',
     pdf: assetUrl('/documents/4-blok-AR.pdf'), drawings: drawingSet('4'),
-    description: '1-blokka devori bilan tutash sharqiy qanot; AR gabariti 29.4 × 17.4 m, BR footprint maydoni 485.6/485 m².',
+    description: 'B qatorining 1-blok qarshisidagi bog‘lami; AR gabariti 29.4 × 17.4 m, BR footprint maydoni 485.6/485 m².',
   },
   {
     id: '5', label: '5-blok', width: 29.4, depth: 17.4, floors: 5, unitsPerFloor: null,
     brFootprintAreaM2: 485, dimensionsSource: 'visual-BR-area', visualVariantOf: '4', roofHeight: 2.8,
-    rotation: Math.PI / 2, mirrored: true, clusterId: '5-6',
-    attach: { to: '6', side: 'left', align: 'minZ' }, pdf: sharedBrPdf, drawings: sharedBrDrawings(),
-    description: '4-blokning mirror vizual varianti; BR footprint maydoni 485 m². Width/depth AR o‘lcham sifatida talqin qilinmaydi.',
+    rotation: 0, mirrored: false, clusterId: 'B', pdf: sharedBrPdf, drawings: sharedBrDrawings(),
+    description: 'B qatorida 4 va 6-bloklar orasidagi, 2-blok qarshisidagi hajm; BR footprint maydoni 485 m². Width/depth AR o‘lcham sifatida talqin qilinmaydi.',
   },
   {
     id: '6', label: '6-blok', width: 33.7, depth: 25.5, floors: 5, unitsPerFloor: null,
     brFootprintAreaM2: 749, dimensionsSource: 'visual-BR-area', roofHeight: 2.8,
-    rotation: 0, mirrored: false, clusterId: '5-6', pdf: sharedBrPdf, drawings: sharedBrDrawings(),
-    description: '5–6 klasterining katta hajmli shimoliy bog‘lami; 749 m² BR maydoniga mos vizual interpretatsiya, AR gabarit emas.',
+    rotation: 0, mirrored: false, clusterId: 'B', pdf: sharedBrPdf, drawings: sharedBrDrawings(),
+    description: 'B qatorining 3-blok qarshisidagi yakuniy hajmi; 749 m² BR maydoniga mos vizual interpretatsiya, AR gabarit emas.',
   },
 ];
 
 const CLUSTER_DEFINITIONS = [
-  { id: '1-4', blockIds: ['1', '2', '3', '4'], anchorId: '1', roadSide: 'left', courtyardWidth: 18, courtyardDepth: 20 },
-  { id: '5-6', blockIds: ['5', '6'], anchorId: '6', roadSide: 'right', courtyardWidth: 26, courtyardDepth: 20 },
+  { id: 'A', blockIds: ['1', '2', '3'], roadSide: 'left', courtyardWidth: 18, courtyardDepth: 28 },
+  { id: 'B', blockIds: ['4', '5', '6'], roadSide: 'right', courtyardWidth: 22, courtyardDepth: 28 },
 ];
+
+const OPPOSITE_PAIRS = [['1', '4'], ['2', '5'], ['3', '6']];
 
 function planSize(block) {
   const quarterTurn = Math.abs(Math.sin(block.rotation)) > 0.5;
@@ -95,100 +93,164 @@ function unionRects(rects) {
   }), { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
 }
 
-function createConnectedLayout() {
+function createParallelRowsLayout() {
   const definitions = new Map(BLOCK_DEFINITIONS.map((block) => [block.id, block]));
-  const placed = new Map();
-
-  const place = (id) => {
-    if (placed.has(id)) return placed.get(id);
-    const definition = definitions.get(id);
-    const block = { ...definition, position: [0, 0, 0] };
-    if (definition.attach) {
-      const reference = place(definition.attach.to);
-      const referenceRect = planRect(reference);
-      const size = planSize(block);
-      block.position = [...reference.position];
-      if (definition.attach.side === 'left') block.position[0] = referenceRect.minX - size.width / 2;
-      if (definition.attach.side === 'right') block.position[0] = referenceRect.maxX + size.width / 2;
-      if (definition.attach.side === 'front') block.position[2] = referenceRect.maxZ + size.depth / 2;
-      if (definition.attach.align === 'minZ') block.position[2] = referenceRect.minZ + size.depth / 2;
-      if (definition.attach.align === 'centerX') block.position[0] = reference.position[0];
-    }
-    placed.set(id, block);
-    return block;
-  };
-
-  definitions.forEach((_, id) => place(id));
-  const offsets = new Map();
-  CLUSTER_DEFINITIONS.forEach((cluster) => {
-    const bounds = unionRects(cluster.blockIds.map((id) => planRect(placed.get(id))));
-    const offsetX = cluster.roadSide === 'left'
-      ? -CENTRAL_ROAD_WIDTH / 2 - ROAD_TO_BUILDING_CLEARANCE - bounds.maxX
-      : CENTRAL_ROAD_WIDTH / 2 + ROAD_TO_BUILDING_CLEARANCE - bounds.minX;
-    offsets.set(cluster.id, offsetX);
+  const pairByBlock = new Map();
+  const totalDepth = OPPOSITE_PAIRS.reduce((total, [leftId, rightId]) => (
+    total + Math.max(planSize(definitions.get(leftId)).depth, planSize(definitions.get(rightId)).depth)
+  ), 0);
+  let columnMinZ = -totalDepth / 2;
+  const pairColumns = OPPOSITE_PAIRS.map(([leftBlockId, rightBlockId], index) => {
+    const depth = Math.max(
+      planSize(definitions.get(leftBlockId)).depth,
+      planSize(definitions.get(rightBlockId)).depth,
+    );
+    const pair = {
+      id: `pair-${leftBlockId}-${rightBlockId}`,
+      index: index + 1,
+      blockIds: [leftBlockId, rightBlockId],
+      leftBlockId,
+      rightBlockId,
+      depth,
+      minZ: columnMinZ,
+      maxZ: columnMinZ + depth,
+      centerZ: columnMinZ + depth / 2,
+    };
+    pairByBlock.set(leftBlockId, pair);
+    pairByBlock.set(rightBlockId, pair);
+    columnMinZ = pair.maxZ;
+    return pair;
   });
 
   const connections = new Map(BLOCK_DEFINITIONS.map((block) => [block.id, []]));
-  BLOCK_DEFINITIONS.forEach((block) => {
-    if (!block.attach) return;
-    connections.get(block.id).push(block.attach.to);
-    connections.get(block.attach.to).push(block.id);
+  CLUSTER_DEFINITIONS.forEach((cluster) => {
+    cluster.blockIds.forEach((id, index) => {
+      if (index > 0) connections.get(id).push(cluster.blockIds[index - 1]);
+      if (index < cluster.blockIds.length - 1) connections.get(id).push(cluster.blockIds[index + 1]);
+    });
   });
 
   const blocks = BLOCK_DEFINITIONS.map((definition) => {
-    const local = placed.get(definition.id);
+    const cluster = CLUSTER_DEFINITIONS.find((item) => item.id === definition.clusterId);
+    const pair = pairByBlock.get(definition.id);
+    const size = planSize(definition);
+    const innerEdgeX = cluster.roadSide === 'left'
+      ? -CENTRAL_ROAD_WIDTH / 2 - ROAD_TO_BUILDING_CLEARANCE
+      : CENTRAL_ROAD_WIDTH / 2 + ROAD_TO_BUILDING_CLEARANCE;
+    const x = cluster.roadSide === 'left'
+      ? innerEdgeX - size.width / 2
+      : innerEdgeX + size.width / 2;
+    const oppositeBlockId = pair.blockIds.find((id) => id !== definition.id);
     const positioned = {
-      ...local,
-      position: [local.position[0] + offsets.get(local.clusterId), 0, local.position[2]],
+      ...definition,
+      groupId: cluster.id,
+      roadSide: cluster.roadSide,
+      rowIndex: cluster.blockIds.indexOf(definition.id) + 1,
+      oppositeBlockId,
+      pairId: pair.id,
+      pairIndex: pair.index,
+      pairCenterZ: pair.centerZ,
+      pairColumnDepth: pair.depth,
+      pairColumnBounds: { minZ: pair.minZ, maxZ: pair.maxZ },
+      position: [x, 0, pair.centerZ],
       connectedTo: connections.get(definition.id),
     };
     positioned.planBounds = planRect(positioned);
     return positioned;
   });
   const byId = new Map(blocks.map((block) => [block.id, block]));
+
+  const rowConnections = [];
+  CLUSTER_DEFINITIONS.forEach((cluster) => {
+    for (let index = 0; index < cluster.blockIds.length - 1; index += 1) {
+      const current = byId.get(cluster.blockIds[index]);
+      const next = byId.get(cluster.blockIds[index + 1]);
+      const currentRect = planRect(current);
+      const nextRect = planRect(next);
+      const gap = nextRect.minZ - currentRect.maxZ;
+      if (gap < -1e-8) throw new Error(`Overlapping row blocks: ${current.id} and ${next.id}`);
+      if (gap <= 1e-8) continue;
+      const minX = Math.max(currentRect.minX, nextRect.minX);
+      const maxX = Math.min(currentRect.maxX, nextRect.maxX);
+      if (maxX <= minX) throw new Error(`No shared row frontage: ${current.id} and ${next.id}`);
+      rowConnections.push({
+        id: `row-${cluster.id}-link-${current.id}-${next.id}`,
+        groupId: cluster.id,
+        blockIds: [current.id, next.id],
+        x: (minX + maxX) / 2,
+        z: currentRect.maxZ + gap / 2,
+        width: maxX - minX,
+        depth: gap,
+        minX,
+        maxX,
+        minZ: currentRect.maxZ,
+        maxZ: nextRect.minZ,
+        platformId: 'residence-continuous-platform',
+      });
+    }
+  });
+
   const clusters = CLUSTER_DEFINITIONS.map((cluster) => {
-    const anchor = byId.get(cluster.anchorId);
-    const anchorRect = planRect(anchor);
-    const minZ = anchorRect.maxZ + 1;
+    const bounds = unionRects(cluster.blockIds.map((id) => planRect(byId.get(id))));
+    const x = cluster.roadSide === 'left'
+      ? bounds.minX - 1.5 - cluster.courtyardWidth / 2
+      : bounds.maxX + 1.5 + cluster.courtyardWidth / 2;
     return {
       ...cluster,
-      offsetX: offsets.get(cluster.id),
-      bounds: unionRects(cluster.blockIds.map((id) => planRect(byId.get(id)))),
+      groupId: cluster.id,
+      rowAxis: 'Z',
+      innerEdgeX: cluster.roadSide === 'left'
+        ? -CENTRAL_ROAD_WIDTH / 2 - ROAD_TO_BUILDING_CLEARANCE
+        : CENTRAL_ROAD_WIDTH / 2 + ROAD_TO_BUILDING_CLEARANCE,
+      bounds,
+      rowConnectionIds: rowConnections.filter((link) => link.groupId === cluster.id).map((link) => link.id),
       courtyard: {
-        x: anchor.position[0],
-        z: minZ + cluster.courtyardDepth / 2,
+        x,
+        z: 0,
         width: cluster.courtyardWidth,
         depth: cluster.courtyardDepth,
-        minZ,
-        maxZ: minZ + cluster.courtyardDepth,
+        minZ: -cluster.courtyardDepth / 2,
+        maxZ: cluster.courtyardDepth / 2,
       },
     };
   });
   const buildingBounds = unionRects(clusters.map((cluster) => cluster.bounds));
+  const occupiedBounds = unionRects([
+    ...clusters.map((cluster) => cluster.bounds),
+    ...clusters.map(({ courtyard }) => ({
+      minX: courtyard.x - courtyard.width / 2,
+      maxX: courtyard.x + courtyard.width / 2,
+      minZ: courtyard.minZ,
+      maxZ: courtyard.maxZ,
+    })),
+  ]);
   const site = {
-    minX: buildingBounds.minX - 9,
-    maxX: buildingBounds.maxX + 9,
-    minZ: buildingBounds.minZ - 12,
-    maxZ: buildingBounds.maxZ + 10,
+    minX: occupiedBounds.minX - 5,
+    maxX: occupiedBounds.maxX + 5,
+    minZ: Math.min(buildingBounds.minZ, occupiedBounds.minZ) - 12,
+    maxZ: Math.max(buildingBounds.maxZ, occupiedBounds.maxZ) + 12,
   };
   const centralRoad = {
     centerX: 0,
+    axis: 'Z',
     width: CENTRAL_ROAD_WIDTH,
     minX: -CENTRAL_ROAD_WIDTH / 2,
     maxX: CENTRAL_ROAD_WIDTH / 2,
     minZ: site.minZ - 6,
     maxZ: site.maxZ + 6,
     clearanceToBuildings: ROAD_TO_BUILDING_CLEARANCE,
+    leftRowId: 'A',
+    rightRowId: 'B',
     platformId: 'residence-continuous-platform',
     surfaceElevation: 0.06,
     flushWithPlatform: true,
     separateSurface: false,
     entrances: ['north', 'south'],
   };
-  return { blocks, clusters, site, centralRoad };
+  return { blocks, clusters, pairColumns, rowConnections, site, centralRoad };
 }
 
-const layout = createConnectedLayout();
+const layout = createParallelRowsLayout();
 export const RESIDENCE_BLOCKS = Object.freeze(layout.blocks.map((block) => Object.freeze(block)));
 const SITE_LAYOUT = { ...layout, blocks: RESIDENCE_BLOCKS };
 
@@ -225,7 +287,7 @@ export function createResidenceModel() {
     modelPurpose: 'demonstration-visual-not-bim',
     levels: RESIDENCE_LEVELS,
     dimensionalNote: '1–4 bloklarda AR width/depth saqlanadi; fasad va tom pavilionlari vizual. 5–6 width/depth AR emas: BR footprint maydonlari va aerial kompozitsiya asosidagi vizual interpretatsiya.',
-    layoutDescription: '1–4-bloklar devorlari tegishgan yagona U/L-klaster; 5–6-bloklar ham devorlari tegishgan ikkinchi klaster. Har ikki guruh bitta uzluksiz foundation va perimeter ichida; 10 m markaziy avto yo‘l umumiy asfalt bilan bir sathda, zebra crossing va shared walkwaylar bilan bog‘langan.',
+    layoutDescription: 'A qatorida 1–2–3-bloklar, B qatorida 4–5–6-bloklar Z bo‘ylab parallel va uzluksiz joylashadi. 1↔4, 2↔5, 3↔6 pair markazlari 10 m markaziy avto yo‘lning ikki tomonida teng Z koordinatada; depth farqlari umumiy infill linklar bilan ulanadi. Barcha hajmlar yagona platforma va perimeter ichida.',
     visualStyle: 'white-facades-dark-vertical-bays-small-hip-roofs-black-asphalt-landscaped-spines',
     blockCount: RESIDENCE_BLOCKS.length,
     groupCount: SITE_LAYOUT.clusters.length,
@@ -237,10 +299,16 @@ export function createResidenceModel() {
     canvasBackground: '#f7f8f6',
     connectedGroups: SITE_LAYOUT.clusters.map((cluster) => ({
       id: cluster.id,
+      groupId: cluster.id,
       blockIds: cluster.blockIds,
-      connection: 'touching-exterior-walls-zero-planned-gap',
+      roadSide: cluster.roadSide,
+      rowAxis: 'Z',
+      connection: 'continuous-zero-gap-row-with-shared-infill-links',
       bounds: cluster.bounds,
+      rowConnectionIds: cluster.rowConnectionIds,
     })),
+    oppositePairs: SITE_LAYOUT.pairColumns,
+    rowConnections: SITE_LAYOUT.rowConnections,
     centralRoad: SITE_LAYOUT.centralRoad,
     visualFloorInterpretation: {
       blocks: ['5', '6'],
@@ -261,9 +329,13 @@ export function createResidenceModel() {
     clusterGroup.userData = {
       type: 'connected-building-cluster',
       clusterId: cluster.id,
+      groupId: cluster.id,
       blockIds: cluster.blockIds,
-      connection: 'touching-exterior-walls-zero-planned-gap',
+      roadSide: cluster.roadSide,
+      rowAxis: 'Z',
+      connection: 'continuous-zero-gap-row-with-shared-infill-links',
       planBounds: cluster.bounds,
+      rowConnectionIds: cluster.rowConnectionIds,
     };
     for (const block of RESIDENCE_BLOCKS.filter((item) => item.clusterId === cluster.id)) {
       const building = buildBuilding(block, resources);

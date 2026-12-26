@@ -5,6 +5,24 @@ export const AR_APARTMENT_COUNTS = Object.freeze({ 1: 27, 2: 32, 3: 27, 4: 35 })
 export const BR_VISUAL_SAMPLE_COUNTS = Object.freeze({ 5: 30, 6: 35 });
 export const CHESS_FLOORS = Object.freeze([5, 4, 3, 2, 1]);
 export const CHESS_SECTIONS = Object.freeze(['A', 'B', 'C']);
+export const CHESS_GROUPS = Object.freeze([
+  Object.freeze({
+    id: '1-3',
+    label: '1-guruh',
+    range: '1–3',
+    layout: 'parallel qator',
+    blockIds: Object.freeze(['1', '2', '3']),
+    oppositeGroupId: '4-6',
+  }),
+  Object.freeze({
+    id: '4-6',
+    label: '2-guruh',
+    range: '4–6',
+    layout: 'qarshi parallel qator',
+    blockIds: Object.freeze(['4', '5', '6']),
+    oppositeGroupId: '1-3',
+  }),
+]);
 
 const FLOOR_COUNTS = Object.freeze({
   1: Object.freeze([3, 6, 6, 6, 6]),
@@ -31,6 +49,7 @@ const PRICE_PER_SQUARE_METER = 7300000;
 export const CHESS_BLOCKS = Object.freeze(Array.from({ length: 6 }, (_, index) => {
   const id = String(index + 1);
   const isAr = index < 4;
+  const group = CHESS_GROUPS.find((item) => item.blockIds.includes(id));
   return Object.freeze({
     id,
     label: `${id}-blok`,
@@ -38,6 +57,11 @@ export const CHESS_BLOCKS = Object.freeze(Array.from({ length: 6 }, (_, index) =
     apartmentCount: isAr ? AR_APARTMENT_COUNTS[id] : BR_VISUAL_SAMPLE_COUNTS[id],
     isVisualSample: !isAr,
     floorCounts: FLOOR_COUNTS[id],
+    groupId: group.id,
+    groupLabel: group.label,
+    groupRange: group.range,
+    groupLayout: group.layout,
+    oppositeBlockId: String(((index + 3) % 6) + 1),
   });
 }));
 

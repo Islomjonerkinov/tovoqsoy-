@@ -473,12 +473,12 @@
 
 .r3d-building-buttons {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
 }
 
-.r3d-building-buttons--2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.r3d-building-buttons--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .r3d-building-buttons button {
@@ -1232,6 +1232,30 @@
   color: #e7d4ad;
   border-color: rgba(198, 165, 106, .32) !important;
   background: rgba(198, 165, 106, .1);
+}
+
+.chess-group-labels {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.chess-group-labels > span {
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(198, 165, 106, .11);
+  border-radius: 6px;
+  color: var(--r3d-muted);
+  background: rgba(198, 165, 106, .025);
+  font-size: 7px;
+  line-height: 1.45;
+}
+
+.chess-group-labels strong {
+  color: #aeb7b0;
+  font-weight: 600;
 }
 
 .chess-data-note {

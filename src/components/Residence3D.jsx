@@ -33,8 +33,8 @@ const SHARED_BR_PDF = assetUrl('/documents/1-albom-BR.pdf');
 const SHARED_BR_MASTERPLAN = assetUrl('/drawings/masterplan.png');
 const BR_FOOTPRINT_AREAS = Object.freeze({ 5: 485, 6: 749 });
 const CONNECTED_GROUPS = Object.freeze([
-  { id: '1-4', label: '1-guruh', range: '1–4', blockIds: ['1', '2', '3', '4'] },
-  { id: '5-6', label: '2-guruh', range: '5–6', blockIds: ['5', '6'] },
+  { id: '1-3', label: '1-guruh', range: '1–3', layout: 'parallel qator', blockIds: ['1', '2', '3'] },
+  { id: '4-6', label: '2-guruh', range: '4–6', layout: 'qarshi parallel qator', blockIds: ['4', '5', '6'] },
 ]);
 
 const REFERENCE_IMAGES = [
@@ -42,7 +42,7 @@ const REFERENCE_IMAGES = [
     src: assetUrl('/images/residence-aerial-hd.jpg'),
     label: 'Aerial',
     title: 'Umumiy me’moriy kompozitsiya',
-    description: '1–4 va 5–6 bloklarning ikki birlashtirilgan guruhi, oralarida avtomobil yo‘li.',
+    description: '1–3 bloklar yonma-yon, 4–6 bloklar ularning to‘g‘risida parallel joylashgan; oralarida avtomobil yo‘li va zebra o‘tishlar bor.',
   },
   {
     src: assetUrl('/images/residence-exterior.jpg'),
@@ -98,7 +98,7 @@ function hasArSource(block) {
 
 function getConnectedGroup(block) {
   const number = getBlockNumber(block);
-  return CONNECTED_GROUPS.find((group) => group.id === String(block?.clusterId ?? ''))
+  return CONNECTED_GROUPS.find((group) => group.id === String(block?.groupId ?? block?.clusterId ?? ''))
     || CONNECTED_GROUPS.find((group) => group.blockIds.includes(number))
     || null;
 }
@@ -951,11 +951,11 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                     {hoveredBlock ? `${getBlockName(hoveredBlock)} · tanlash uchun bosing` : 'Binoni tanlang'}
                   </span>
                 </div>
-                <div className="r3d-building-selector" aria-label="Birlashtirilgan blok guruhlari">
+                <div className="r3d-building-selector" aria-label="Parallel blok guruhlari">
                   {CONNECTED_GROUPS.map((group, groupIndex) => (
                     <Fragment key={group.id}>
-                      <div className="r3d-building-group" aria-label={`${group.range} bloklar · birlashtirilgan guruh`}>
-                        <span className="r3d-building-group-label">{group.label} · {group.range} BIRLASHTIRILGAN</span>
+                      <div className="r3d-building-group" aria-label={`${group.label} · ${group.range} ${group.layout}`}>
+                        <span className="r3d-building-group-label">{group.label} · {group.range} {group.layout}</span>
                         <div className={`r3d-building-buttons r3d-building-buttons--${group.blockIds.length}`}>
                           {RESIDENCE_BLOCKS.filter((block) => group.blockIds.includes(getBlockNumber(block))).map((block) => {
                             const key = getBlockKey(block);
@@ -967,7 +967,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                                 className={String(selectedId) === key ? 'is-active' : ''}
                                 aria-pressed={String(selectedId) === key}
                                 aria-keyshortcuts={number}
-                                aria-label={`${getBlockName(block)} · ${group.range} birlashtirilgan guruh`}
+                                aria-label={`${getBlockName(block)} · ${group.label} ${group.range} ${group.layout}`}
                                 onClick={() => selectBlock(block.id ?? block.blockId)}
                               >
                                 <span>{number.padStart(2, '0')}</span>
@@ -1082,7 +1082,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 : 'BR bosh rejasidagi blok footprint maydoni asosida, bino hajmi va detallari vizual talqin qilingan.')}</p>
               <div className="r3d-selection-layout">
                 <Layers size={14} />
-                <p><strong>{connectedGroup?.range} bloklar · tutash guruh</strong><span>1–4/5–6 tutash guruhlar bitta uzluksiz platformada, orada avto yo‘li va piyoda o‘tishlari.</span></p>
+                <p><strong>{connectedGroup?.label} · {connectedGroup?.range} {connectedGroup?.layout}</strong><span>1–3 yonma-yon,4–6 to‘g‘risida parallel, avto yo‘li va zebra o‘tishlar bilan</span></p>
               </div>
               <dl className="r3d-block-stats">
                 <div>

@@ -15,6 +15,7 @@ import chessApartments, {
   BR_VISUAL_SAMPLE_COUNTS,
   CHESS_BLOCKS,
   CHESS_FLOORS,
+  CHESS_GROUPS,
   CHESS_SECTIONS,
 } from '../data/chessApartments';
 import { APARTMENT_STATUSES, featuredApartment } from '../data/apartments';
@@ -277,6 +278,12 @@ export default function ResidenceChess({ selectedBlockId, onSelectBlock, onOpenS
         </div>
       </div>
 
+      <div className="chess-group-labels" aria-label="Blok guruhlarining parallel joylashuvi">
+        {CHESS_GROUPS.map((group) => (
+          <span key={group.id}><strong>{group.label} · {group.range}</strong> {group.layout}</span>
+        ))}
+      </div>
+
       <div className="chess-data-note">
         <Info size={13} />
         <p><strong>1–4 AR:</strong> blok inventari sonlari hujjat asosida. <strong>5–6 BR:</strong> alohida vizual namuna. Barcha narxlar, {featuredApartment.id} bundan mustasno, namuna.</p>
@@ -294,7 +301,7 @@ export default function ResidenceChess({ selectedBlockId, onSelectBlock, onOpenS
               const layout = BLOCK_LAYOUTS[block.id];
               const gridStyle = { gridTemplateColumns: `repeat(${layout.totalSlots}, var(--chess-cell-size))` };
               return (
-                <section className={`chess-block ${String(selectedBlockId) === block.id ? 'is-selected' : ''}`} key={block.id} aria-label={`${block.label}, ${block.apartmentCount} xonadon`}>
+                <section className={`chess-block ${String(selectedBlockId) === block.id ? 'is-selected' : ''}`} key={block.id} data-group-id={block.groupId} aria-label={`${block.label}, ${block.groupLabel} ${block.groupRange} ${block.groupLayout}, ${block.apartmentCount} xonadon`}>
                   <button type="button" className="chess-block-heading" onClick={() => selectBlock(block.id)} aria-pressed={blockFilter === block.id}>
                     <span><Building2 size={14} />{block.label}</span>
                     <small>{block.apartmentCount} · {block.source}{block.isVisualSample ? ' namuna' : ''}</small>

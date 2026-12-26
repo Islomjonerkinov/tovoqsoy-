@@ -382,8 +382,17 @@ export function buildBuilding(block, resources) {
     brFootprintAreaDisplayM2: block.brFootprintAreaDisplayM2,
     visualVariantOf: block.visualVariantOf,
     clusterId: block.clusterId,
+    groupId: block.groupId,
+    roadSide: block.roadSide,
+    rowIndex: block.rowIndex,
+    rowAxis: 'Z',
+    oppositeBlockId: block.oppositeBlockId,
+    pairId: block.pairId,
+    pairIndex: block.pairIndex,
+    pairCenterZ: block.pairCenterZ,
+    pairColumnDepth: block.pairColumnDepth,
+    pairColumnBounds: block.pairColumnBounds,
     connectedTo: block.connectedTo,
-    attachment: block.attach,
     planBounds: block.planBounds,
     brTableFloorCount: block.brTableFloorCount,
     floorCountConfirmed: block.floorCountConfirmed,
@@ -416,7 +425,10 @@ export function buildBuilding(block, resources) {
   const batch = new BoxBatch(group, resources);
   let entranceEdge;
   eachEdge(points, (edge) => {
-    if (edge.nz > 0.9 && (!entranceEdge || edge.length > entranceEdge.length)) entranceEdge = edge;
+    const facesRoad = block.roadSide === 'left'
+      ? edge.nx > 0.9
+      : block.roadSide === 'right' ? edge.nx < -0.9 : edge.nz > 0.9;
+    if (facesRoad && (!entranceEdge || edge.length > entranceEdge.length)) entranceEdge = edge;
   });
 
   eachEdge(points, (edge) => {
@@ -457,7 +469,10 @@ export function buildBuilding(block, resources) {
         if (isEntrance) return;
         const height = floorIndex === 4 ? 1.8 : 2.35;
         const centerY = floorBase + (floorIndex === 4 ? 1.05 : 1.53);
-        const hasBalcony = floorIndex > 0 && edge.nz > 0.55 && bayWidth > 2.15 && column % 2 === 0;
+        const facesCourtyard = block.roadSide === 'left'
+          ? edge.nx < -0.55
+          : block.roadSide === 'right' ? edge.nx > 0.55 : edge.nz > 0.55;
+        const hasBalcony = floorIndex > 0 && facesCourtyard && bayWidth > 2.15 && column % 2 === 0;
         addWindow(batch, edge, along, centerY, height, bayWidth, hasBalcony);
       });
     }
@@ -483,6 +498,77 @@ export function buildBuilding(block, resources) {
   }));
   group.userData.skylightCount = roofModules.reduce((total, module) => total + module.skylightCount, 0);
   batch.flush(`building-${block.id}`, block.id);
+  return group;
+}
+
+function buildRowConnections(resources, rowConnections) {
+  const group = new THREE.Group();
+  group.name = 'parallel-row-infill-connections';
+  group.userData = {
+    type: 'row-connections',
+    connection: 'continuous-zero-gap-row-with-shared-infill-links',
+    linkCount: rowConnections.length,
+    links: rowConnections,
+    platformId: 'residence-continuous-platform',
+  };
+  const batch = new BoxBatch(group, resources);
+  rowConnections.forEach((link) => {
+    batch.add(
+      'plinth',
+      link.x,
+      RESIDENCE_LEVELS.groundFloor / 2,
+      link.z,
+      link.width,
+      RESIDENCE_LEVELS.groundFloor,
+      link.depth,
+    );
+    batch.add(
+      'walls',
+      link.x,
+      (RESIDENCE_LEVELS.roof + RESIDENCE_LEVELS.groundFloor) / 2,
+      link.z,
+      link.width,
+      RESIDENCE_LEVELS.roof - RESIDENCE_LEVELS.groundFloor,
+      link.depth,
+    );
+    for (const side of [-1, 1]) {
+      const facadeX = link.x + side * link.width / 2;
+      for (const level of FACADE_BANDS) {
+        batch.add('frame', facadeX + side * 0.07, level, link.z, 0.14, 0.095, link.depth + 0.025);
+      }
+      batch.add('dark', facadeX + side * 0.055, 8.7, link.z, 0.11, 14.85, Math.min(1.92, link.depth * 0.68));
+      RESIDENCE_LEVELS.floorBases.forEach((floorBase, floorIndex) => {
+        const height = floorIndex === 4 ? 1.8 : 2.35;
+        const centerY = floorBase + (floorIndex === 4 ? 1.05 : 1.53);
+        const windowWidth = Math.min(1.28, link.depth * 0.53);
+        batch.add('frame', facadeX + side * 0.13, centerY, link.z, 0.18, height + 0.34, windowWidth + 0.3);
+        batch.add('glass', facadeX + side * 0.235, centerY, link.z, 0.045, height, windowWidth);
+        batch.add('sill', facadeX + side * 0.19, centerY - height / 2 - 0.14, link.z, 0.38, 0.1, windowWidth + 0.4);
+      });
+    }
+    const roofBase = RESIDENCE_LEVELS.roof + 0.08;
+    const roofHeight = Math.min(1.4, Math.min(link.width, link.depth) * 0.2, 2.2);
+    const roof = new THREE.Mesh(
+      hipRoofGeometry(link.width, link.depth, roofHeight),
+      resources.materials.roof,
+    );
+    roof.name = `${link.id}-hip-roof`;
+    roof.position.set(link.x, roofBase, link.z);
+    roof.castShadow = true;
+    roof.receiveShadow = true;
+    roof.userData = {
+      type: 'row-connection-roof',
+      roofType: 'small-hip-module',
+      groupId: link.groupId,
+      blockIds: link.blockIds,
+    };
+    group.add(roof);
+    batch.add('roofTrim', link.x, roofBase + 0.015, link.z - link.depth / 2, link.width, 0.12, 0.11);
+    batch.add('roofTrim', link.x, roofBase + 0.015, link.z + link.depth / 2, link.width, 0.12, 0.11);
+    batch.add('roofTrim', link.x - link.width / 2, roofBase + 0.015, link.z, 0.11, 0.12, link.depth);
+    batch.add('roofTrim', link.x + link.width / 2, roofBase + 0.015, link.z, 0.11, 0.12, link.depth);
+  });
+  batch.flush('parallel-row-infill');
   return group;
 }
 
@@ -690,9 +776,13 @@ function buildCentralRoad(resources, layout) {
   group.name = 'central-access-road';
   group.userData = {
     type: 'road',
-    role: 'central-road-between-connected-clusters',
+    role: 'central-road-between-parallel-rows',
     units: 'meters',
+    axis: 'Z',
+    leftRowId: centralRoad.leftRowId,
+    rightRowId: centralRoad.rightRowId,
     width: centralRoad.width,
+    clearWidth: centralRoad.width,
     carriagewayBounds: centralRoad,
     surface: 'continuous-platform-asphalt',
     surfaceElevation: 0.06,
@@ -878,14 +968,17 @@ function addCourtyards(batch, group, resources, clusters, carPositions) {
 }
 
 export function buildSite(resources, layout) {
-  const { site, clusters, centralRoad, blocks } = layout;
+  const { site, clusters, centralRoad, blocks, pairColumns, rowConnections } = layout;
   const group = new THREE.Group();
   group.name = 'residence-site';
   group.userData = {
     type: 'site',
     units: 'meters',
-    layoutAccuracy: 'Rasm 3 va D3 aerial kompozitsiyasiga yaqin vizual interpretatsiya; AR joylashuv chizmasi emas.',
+    layoutAccuracy: 'Rasm 3 tom/fasad uslubidagi ikki parallel qatorli vizual interpretatsiya; AR joylashuv chizmasi emas.',
     connectedClusterIds: clusters.map((cluster) => cluster.id),
+    connectedRowIds: clusters.map((cluster) => cluster.id),
+    oppositePairs: pairColumns,
+    rowConnections,
     centralRoad,
     platformId: 'residence-continuous-platform',
     oneContinuousPlatform: true,
@@ -925,7 +1018,7 @@ export function buildSite(resources, layout) {
     surfaceElevation: 0.06,
     continuous: true,
   };
-  group.add(foundation, surface);
+  group.add(foundation, surface, buildRowConnections(resources, rowConnections));
   group.userData.platform = {
     id: 'residence-continuous-platform',
     foundation: foundation.name,
