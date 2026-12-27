@@ -27,6 +27,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { createResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
 import { assetUrl } from '../utils/assets';
 import ResidenceChess from './ResidenceChess';
+import ResidenceVisual from './ResidenceVisual';
 import './residence3D.css';
 
 const SHARED_BR_PDF = assetUrl('/documents/1-albom-BR.pdf');
@@ -62,7 +63,7 @@ const CAMERA_PRESETS = [
   { id: 'facade', label: 'Fasad' },
   { id: 'perspective', label: '3D' },
 ];
-const TAB_IDS = ['3d', 'reference', 'chess'];
+const TAB_IDS = ['visual', '3d', 'reference', 'chess'];
 
 function getBlockKey(block) {
   return String(block?.id ?? block?.blockId ?? block?.number ?? '');
@@ -329,7 +330,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const resizeRef = useRef(null);
   const resumeRenderingRef = useRef(null);
   const cameraTweenRef = useRef(null);
-  const activeTabRef = useRef('3d');
+  const activeTabRef = useRef('visual');
   const reducedMotionRef = useRef(false);
   const hoveredIdRef = useRef(null);
   const drawingDialogRef = useRef(null);
@@ -339,7 +340,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const [selectedId, setSelectedId] = useState('1');
   const [hoveredId, setHoveredId] = useState(null);
   const [activePreset, setActivePreset] = useState('aerial');
-  const [activeTab, setActiveTab] = useState('3d');
+  const [activeTab, setActiveTab] = useState('visual');
   const [referenceIndex, setReferenceIndex] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => (
@@ -386,8 +387,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   }, []);
 
   const selectBlock = useCallback((blockId) => {
-    setSelectedId(blockId);
-    setActiveTab('3d');
+    setSelectedId(String(blockId));
     setDrawingOpen(false);
   }, []);
 
@@ -443,9 +443,12 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   }, [focus]);
 
   useEffect(() => {
+    if (activeTab !== '3d') return undefined;
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage) return undefined;
+    setStatus('loading');
+    setErrorMessage('');
 
     let renderer;
     let controls;
@@ -710,7 +713,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       cameraTweenRef.current = null;
       pickTargets = [];
     };
-  }, [selectBlock, updateHovered]);
+  }, [activeTab, selectBlock, updateHovered]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -860,23 +863,23 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const typicalUnits = getTypicalUnits(selectedBlock);
 
   return (
-    <section className={`residence3d ${focus ? 'residence3d--focus' : ''}`} data-active-tab={activeTab} aria-label="TOVOQSOY Residence WebGL 3D showroom">
+    <section className={`residence3d ${focus ? 'residence3d--focus' : ''}`} data-active-tab={activeTab} aria-label="TOVOQSOY Residence interaktiv showroom">
       <header className="r3d-header">
         <div className="r3d-heading">
           <span className="r3d-heading-mark"><Box size={22} strokeWidth={1.5} /></span>
           <div>
             <span className="r3d-eyebrow">TOVOQSOY RESIDENCE · INTERACTIVE MASTERPLAN</span>
             <h1>Makonni har tomondan kashf eting.</h1>
-            <p>Interaktiv WebGL demonstratsiya · BIM emas · 1–4 AR o‘lcham / 5–6 BR footprint</p>
+            <p>Original me’moriy render · interaktiv bino tanlash · WebGL taqribiy maket alohida tabda</p>
           </div>
         </div>
         <div className="r3d-header-actions">
-          <span className="r3d-live-badge"><i /> REAL-TIME 3D</span>
+          {activeTab === '3d' && <span className="r3d-live-badge"><i /> REAL-TIME 3D</span>}
           <button
             type="button"
             className="r3d-button r3d-button--quiet"
             onClick={() => exportModel('site')}
-            disabled={status !== 'ready' || Boolean(exporting)}
+            disabled={activeTab !== '3d' || status !== 'ready' || Boolean(exporting)}
             title="Butun 3D maketni GLB formatida yuklab olish"
           >
             {exporting === 'site' ? <LoaderCircle className="r3d-spin" size={16} /> : <Download size={16} />}
@@ -892,6 +895,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         <div className="r3d-main-column">
           <div className="r3d-viewbar">
             <div className="r3d-tabs" role="tablist" aria-label="Ko‘rinish turi" onKeyDown={handleTabKeyDown}>
+              <button id="r3d-tab-visual" type="button" role="tab" aria-selected={activeTab === 'visual'} aria-controls="r3d-visual-panel" tabIndex={activeTab === 'visual' ? 0 : -1} className={activeTab === 'visual' ? 'is-active' : ''} onClick={() => setActiveTab('visual')}>
+                <ImageIcon size={15} /> Vizual
+              </button>
               <button id="r3d-tab-3d" type="button" role="tab" aria-selected={activeTab === '3d'} aria-controls="r3d-3d-panel" tabIndex={activeTab === '3d' ? 0 : -1} className={activeTab === '3d' ? 'is-active' : ''} onClick={() => setActiveTab('3d')}>
                 <Box size={15} /> 3D maket
               </button>
@@ -922,14 +928,20 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             aria-label={activeTab === '3d' ? 'Interaktiv 3D maket' : undefined}
             aria-labelledby={activeTab === '3d' ? 'r3d-tab-3d' : undefined}
           >
-            <canvas
-              ref={canvasRef}
-              className="r3d-canvas"
-              tabIndex={status === 'ready' && activeTab === '3d' ? 0 : -1}
-              aria-label="Interaktiv TOVOQSOY 3D maketi"
-              aria-describedby={activeTab === '3d' ? 'r3d-canvas-instructions' : undefined}
-              onKeyDown={handleCanvasKeyDown}
-            />
+            {activeTab === 'visual' && (
+              <ResidenceVisual selectedId={selectedId} onSelectBlock={selectBlock} />
+            )}
+
+            {activeTab === '3d' && (
+              <canvas
+                ref={canvasRef}
+                className="r3d-canvas"
+                tabIndex={status === 'ready' ? 0 : -1}
+                aria-label="Interaktiv TOVOQSOY 3D maketi"
+                aria-describedby="r3d-canvas-instructions"
+                onKeyDown={handleCanvasKeyDown}
+              />
+            )}
 
             {activeTab === '3d' && status === 'ready' && (
               <>
@@ -989,13 +1001,10 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             )}
 
             {activeTab === '3d' && status === 'error' && (
-              <div className="r3d-webgl-fallback" role="alert">
-                <img src={assetUrl('/images/residence-aerial-hd.jpg')} alt="TOVOQSOY Residence umumiy HD aerial renderi" />
-                <div className="r3d-fallback-message">
-                  <Info size={22} />
-                  <div><strong>3D ko‘rinish vaqtincha mavjud emas</strong><p>{errorMessage}</p></div>
-                  <button type="button" className="r3d-button r3d-button--light" onClick={() => setActiveTab('reference')}>HD renderlarni ochish <ArrowUpRight size={16} /></button>
-                </div>
+              <div className="r3d-webgl-error" role="alert">
+                <Info size={24} />
+                <div><strong>3D ko‘rinish vaqtincha mavjud emas</strong><p>{errorMessage}</p></div>
+                <button type="button" className="r3d-button r3d-button--light" onClick={() => setActiveTab('reference')}>HD renderlarni ochish <ArrowUpRight size={16} /></button>
               </div>
             )}
 
@@ -1032,7 +1041,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           </div>
 
           <footer className="r3d-viewer-footer">
-            {activeTab === '3d' ? (
+            {activeTab === 'visual' ? (
+              <><p><ImageIcon size={14} /> Original render · 6 interaktiv bino · 100–200% zoom</p><span>WebGL taqribiy maket “3D maket” tabida</span></>
+            ) : activeTab === '3d' ? (
               <>
                 <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
                 <span>1–6 blok tanlash · A avto-aylanish · R reset</span>
@@ -1086,7 +1097,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 <a className="r3d-button r3d-button--secondary" href={selectedPdf} target="_blank" rel="noreferrer">
                   {hasAr ? 'PDF hujjat' : '1-albom-BR.pdf'} <ArrowUpRight size={15} />
                 </a>
-                <button type="button" className="r3d-button r3d-button--download" onClick={() => exportModel('block')} disabled={status !== 'ready' || Boolean(exporting)}>
+                <button type="button" className="r3d-button r3d-button--download" onClick={() => exportModel('block')} disabled={activeTab !== '3d' || status !== 'ready' || Boolean(exporting)}>
                   {exporting === 'block' ? <LoaderCircle className="r3d-spin" size={16} /> : <Download size={16} />}
                   {exporting === 'block' ? 'Eksport qilinmoqda…' : 'Tanlangan blok · .GLB'}
                 </button>
@@ -1100,9 +1111,11 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
               <p>Blokni 3D maketda bosing yoki pastdagi raqamlangan tugmalardan foydalaning.</p>
             </div>
           )}
-          <div className="r3d-model-note"><Info size={15} /><p><strong>Demonstratsiya · BIM emas</strong>{hasAr
-            ? '1–4 bloklarning AR o‘lchamlari hujjatdan. Joylashuv geometriyasi va mayda detallar vizual interpretatsiya.'
-            : '5–6 bloklarda BR footprint maydoni hujjatdan. Qavat soni, gabaritlar va bino detallari vizual talqin.'}</p></div>
+          <div className="r3d-model-note"><Info size={15} /><p><strong>{activeTab === 'visual' ? '100% original render' : 'Demonstratsiya · BIM emas'}</strong>{activeTab === 'visual'
+            ? 'Oq canvasdagi tasvir original render. WebGL taqribiy geometriyasi va materiallari alohida “3D maket” tabida ko‘rsatiladi.'
+            : hasAr
+              ? '1–4 bloklarning AR o‘lchamlari hujjatdan. Joylashuv geometriyasi va mayda detallar vizual interpretatsiya.'
+              : '5–6 bloklarda BR footprint maydoni hujjatdan. Qavat soni, gabaritlar va bino detallari vizual talqin.'}</p></div>
         </aside>
       </div>
 
