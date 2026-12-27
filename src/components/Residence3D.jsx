@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Box,
@@ -32,17 +32,15 @@ import './residence3D.css';
 const SHARED_BR_PDF = assetUrl('/documents/1-albom-BR.pdf');
 const SHARED_BR_MASTERPLAN = assetUrl('/drawings/masterplan.png');
 const BR_FOOTPRINT_AREAS = Object.freeze({ 5: 485, 6: 749 });
-const CONNECTED_GROUPS = Object.freeze([
-  { id: '1-3', label: '1-guruh', range: '1–3', layout: 'parallel qator', blockIds: ['1', '2', '3'] },
-  { id: '4-6', label: '2-guruh', range: '4–6', layout: 'qarshi parallel qator', blockIds: ['4', '5', '6'] },
-]);
+const COURTYARD_LAYOUT_LABEL = '6 BLOK · YAGONA HOVLI';
+const COURTYARD_LAYOUT_DESCRIPTION = '1–6 bino yagona platforma va ochiq hovli, parking-landshaft bilan';
 
 const REFERENCE_IMAGES = [
   {
     src: assetUrl('/images/residence-aerial-hd.jpg'),
     label: 'Aerial',
     title: 'Umumiy me’moriy kompozitsiya',
-    description: '1–3 bloklar yonma-yon, 4–6 bloklar ularning to‘g‘risida parallel joylashgan; oralarida avtomobil yo‘li va zebra o‘tishlar bor.',
+    description: 'Chap va o‘ng L massalar hamda orqa uzun bino yagona ochiq hovlini o‘raydi; markazda parking, yashil piyodalar yo‘li va oldingi katta gazon bor.',
   },
   {
     src: assetUrl('/images/residence-exterior.jpg'),
@@ -94,13 +92,6 @@ function getTypicalUnits(block) {
 
 function hasArSource(block) {
   return ['1', '2', '3', '4'].includes(getBlockNumber(block));
-}
-
-function getConnectedGroup(block) {
-  const number = getBlockNumber(block);
-  return CONNECTED_GROUPS.find((group) => group.id === String(block?.groupId ?? block?.clusterId ?? ''))
-    || CONNECTED_GROUPS.find((group) => group.blockIds.includes(number))
-    || null;
 }
 
 function getFootprintArea(block) {
@@ -350,9 +341,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const [activePreset, setActivePreset] = useState('aerial');
   const [activeTab, setActiveTab] = useState('3d');
   const [referenceIndex, setReferenceIndex] = useState(0);
-  const [autoRotate, setAutoRotate] = useState(() => (
-    typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ));
+  const [autoRotate, setAutoRotate] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => (
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   ));
@@ -859,7 +848,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const dimensions = width && depth ? `${formatMetric(width)} × ${formatMetric(depth)} m` : 'AR chizma asosida';
   const hasAr = hasArSource(selectedBlock);
   const blockNumber = getBlockNumber(selectedBlock);
-  const connectedGroup = getConnectedGroup(selectedBlock);
   const footprintArea = getFootprintArea(selectedBlock);
   const floorCount = hasAr
     ? selectedBlock?.floors ?? selectedBlock?.floorCount ?? 5
@@ -946,44 +934,32 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             {activeTab === '3d' && status === 'ready' && (
               <>
                 <div className="r3d-stage-topline">
-                  <span className="r3d-scene-label"><Layers size={14} /> 6 BLOK · YAGONA PLATFORMA</span>
+                  <span className="r3d-scene-label"><Layers size={14} /> {COURTYARD_LAYOUT_LABEL}</span>
                   <span className={`r3d-hover-label ${hoveredBlock ? 'is-visible' : ''}`}>
                     {hoveredBlock ? `${getBlockName(hoveredBlock)} · tanlash uchun bosing` : 'Binoni tanlang'}
                   </span>
                 </div>
-                <div className="r3d-building-selector" aria-label="Parallel blok guruhlari">
-                  {CONNECTED_GROUPS.map((group, groupIndex) => (
-                    <Fragment key={group.id}>
-                      <div className="r3d-building-group" aria-label={`${group.label} · ${group.range} ${group.layout}`}>
-                        <span className="r3d-building-group-label">{group.label} · {group.range} {group.layout}</span>
-                        <div className={`r3d-building-buttons r3d-building-buttons--${group.blockIds.length}`}>
-                          {RESIDENCE_BLOCKS.filter((block) => group.blockIds.includes(getBlockNumber(block))).map((block) => {
-                            const key = getBlockKey(block);
-                            const number = getBlockNumber(block);
-                            return (
-                              <button
-                                type="button"
-                                key={key}
-                                className={String(selectedId) === key ? 'is-active' : ''}
-                                aria-pressed={String(selectedId) === key}
-                                aria-keyshortcuts={number}
-                                aria-label={`${getBlockName(block)} · ${group.label} ${group.range} ${group.layout}`}
-                                onClick={() => selectBlock(block.id ?? block.blockId)}
-                              >
-                                <span>{number.padStart(2, '0')}</span>
-                                <strong>{getBlockName(block)}</strong>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      {groupIndex === 0 && (
-                        <div className="r3d-road-separator" role="separator" aria-label="Guruhlar orasida avtomobil o‘tadigan yo‘l">
-                          <span>AVTO YO‘L</span>
-                        </div>
-                      )}
-                    </Fragment>
-                  ))}
+                <div className="r3d-building-selector" aria-label="1–6 bloklarni tanlash">
+                  <div className="r3d-building-buttons">
+                    {RESIDENCE_BLOCKS.map((block) => {
+                      const key = getBlockKey(block);
+                      const number = getBlockNumber(block);
+                      return (
+                        <button
+                          type="button"
+                          key={key}
+                          className={String(selectedId) === key ? 'is-active' : ''}
+                          aria-pressed={String(selectedId) === key}
+                          aria-keyshortcuts={number}
+                          aria-label={getBlockName(block)}
+                          onClick={() => selectBlock(block.id ?? block.blockId)}
+                        >
+                          <span>{number}</span>
+                          <strong>{getBlockName(block)}</strong>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="r3d-stage-controls">
                   <button
@@ -1077,12 +1053,12 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 <div><span>TANLANGAN BINO</span><h2>{getBlockName(selectedBlock)}</h2></div>
                 <span className="r3d-selected-dot" />
               </div>
-              <p className="r3d-selection-description">{selectedBlock.description || (hasAr
-                ? 'Oq vertikal ramkalar, baland oynalar, to‘q fasad akcentlari va hovli manzarali balkonlar.'
-                : 'BR bosh rejasidagi blok footprint maydoni asosida, bino hajmi va detallari vizual talqin qilingan.')}</p>
+              <p className="r3d-selection-description">{hasAr
+                ? 'Oq vertikal ramkalar, baland oynalar, to‘q fasad akcentlari va hovli manzarali balkonlar. AR gabaritlar hujjat asosida saqlangan.'
+                : 'BR bosh rejasidagi blok footprint maydoni asosida, oq fasad, kichik hip tom va hovli hajmi vizual talqin qilingan.'}</p>
               <div className="r3d-selection-layout">
                 <Layers size={14} />
-                <p><strong>{connectedGroup?.label} · {connectedGroup?.range} {connectedGroup?.layout}</strong><span>1–3 yonma-yon,4–6 to‘g‘risida parallel, avto yo‘li va zebra o‘tishlar bilan</span></p>
+                <p><strong>{COURTYARD_LAYOUT_LABEL}</strong><span>{COURTYARD_LAYOUT_DESCRIPTION}</span></p>
               </div>
               <dl className="r3d-block-stats">
                 <div>

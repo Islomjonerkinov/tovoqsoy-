@@ -447,38 +447,12 @@
   right: 18px;
   bottom: 18px;
   left: 18px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
-  align-items: end;
-  gap: 8px;
-}
-
-.r3d-building-group {
-  min-width: 0;
-}
-
-.r3d-building-group-label {
-  display: block;
-  margin: 0 0 5px 2px;
-  overflow: hidden;
-  color: rgba(255, 255, 255, .82);
-  font-size: 7px;
-  font-weight: 700;
-  letter-spacing: .65px;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 5px rgba(0, 0, 0, .5);
-  white-space: nowrap;
 }
 
 .r3d-building-buttons {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
-}
-
-.r3d-building-buttons--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .r3d-building-buttons button {
@@ -533,42 +507,6 @@
   font-weight: 650;
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-.r3d-road-separator {
-  position: relative;
-  display: flex;
-  min-height: 47px;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .17);
-  border-radius: 8px;
-  background: rgba(21, 28, 29, .82);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
-  backdrop-filter: blur(14px);
-}
-
-.r3d-road-separator::before {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 50%;
-  border-left: 1px dashed rgba(255, 255, 255, .4);
-  content: '';
-}
-
-.r3d-road-separator span {
-  position: relative;
-  width: 34px;
-  padding: 3px 0;
-  color: rgba(255, 255, 255, .82);
-  background: rgba(21, 28, 29, .9);
-  font-size: 6px;
-  font-weight: 750;
-  letter-spacing: .55px;
-  line-height: 1.45;
-  text-align: center;
 }
 
 .r3d-stage-controls {
@@ -1232,30 +1170,6 @@
   color: #e7d4ad;
   border-color: rgba(198, 165, 106, .32) !important;
   background: rgba(198, 165, 106, .1);
-}
-
-.chess-group-labels {
-  display: grid;
-  flex: 0 0 auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.chess-group-labels > span {
-  min-width: 0;
-  padding: 6px 9px;
-  border: 1px solid rgba(198, 165, 106, .11);
-  border-radius: 6px;
-  color: var(--r3d-muted);
-  background: rgba(198, 165, 106, .025);
-  font-size: 7px;
-  line-height: 1.45;
-}
-
-.chess-group-labels strong {
-  color: #aeb7b0;
-  font-weight: 600;
 }
 
 .chess-data-note {
@@ -2284,14 +2198,6 @@
     right: 16px;
     bottom: 16px;
     left: 16px;
-    grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
-    gap: 5px;
-  }
-
-  .r3d-building-group-label {
-    margin-left: 0;
-    font-size: 6px;
-    letter-spacing: .35px;
   }
 
   .r3d-building-buttons {
@@ -2303,16 +2209,6 @@
     min-height: 43px;
     justify-content: center;
     padding: 5px;
-  }
-
-  .r3d-road-separator {
-    min-height: 43px;
-  }
-
-  .r3d-road-separator span {
-    width: 28px;
-    font-size: 5px;
-    letter-spacing: .25px;
   }
 
   .r3d-building-buttons button > span {
