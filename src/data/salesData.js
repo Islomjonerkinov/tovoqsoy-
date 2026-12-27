@@ -76,6 +76,7 @@ export const leads = [
     interest: '1 xonali · 40–50 m²',
     budget: 355000000,
     nextContact: '2026-12-25',
+    nextContactType: 'phone',
     createdAt: '2026-12-23',
     lastActivity: '2026-12-24',
     priority: 'Yuqori',
