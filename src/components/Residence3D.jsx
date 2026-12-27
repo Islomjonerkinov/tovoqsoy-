@@ -24,6 +24,11 @@ import {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
 import { assetUrl } from '../utils/assets';
 import ResidenceChess from './ResidenceChess';
@@ -63,7 +68,7 @@ const CAMERA_PRESETS = [
   { id: 'facade', label: 'Fasad' },
   { id: 'perspective', label: '3D' },
 ];
-const TAB_IDS = ['visual', '3d', 'reference', 'chess'];
+const TAB_IDS = ['3d', 'visual', 'reference', 'chess'];
 
 function getBlockKey(block) {
   return String(block?.id ?? block?.blockId ?? block?.number ?? '');
@@ -269,7 +274,7 @@ function getCameraPose(preset, bounds, camera, heroView) {
   const offset = position.sub(target);
   if (camera && preset !== 'courtyard') {
     const padding = preset === 'aerial'
-      ? THREE.MathUtils.clamp(Number(heroView?.padding) || 1.06, 1.02, 1.12)
+      ? THREE.MathUtils.clamp((Number(heroView?.padding) || 1.02) * 0.98, 0.98, 1.03)
       : 1.04;
     offset.copy(fitBoundsToCamera(bounds, target, offset, camera, padding));
   }
@@ -302,6 +307,55 @@ function disposeScene(scene) {
   materials.forEach((material) => material.dispose());
 }
 
+function disposeRenderPipeline(pipeline) {
+  if (!pipeline) return;
+  pipeline.ssaoPass?.ssaoMaterial?.dispose();
+  pipeline.ssaoPass?.noiseTexture?.dispose();
+  pipeline.renderPass?.dispose();
+  pipeline.ssaoPass?.dispose();
+  pipeline.outputPass?.dispose();
+  pipeline.composer?.dispose();
+}
+
+function createRenderPipeline(renderer, scene, camera) {
+  const context = renderer.getContext();
+  const isWebGL2 = renderer.capabilities.isWebGL2
+    && typeof WebGL2RenderingContext !== 'undefined'
+    && context instanceof WebGL2RenderingContext;
+  if (!isWebGL2 || context.isContextLost() || !renderer.extensions.has('EXT_color_buffer_float')) return null;
+
+  const renderTarget = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    samples: Math.min(4, renderer.capabilities.maxSamples || 0),
+  });
+  renderTarget.texture.name = 'TOVOQSOY high-fidelity color';
+  const pipeline = {
+    composer: null,
+    renderPass: null,
+    ssaoPass: null,
+    outputPass: null,
+  };
+
+  try {
+    pipeline.composer = new EffectComposer(renderer, renderTarget);
+    pipeline.renderPass = new RenderPass(scene, camera);
+    pipeline.ssaoPass = new SSAOPass(scene, camera, 1, 1, 24);
+    pipeline.ssaoPass.kernelRadius = 4.2;
+    pipeline.ssaoPass.minDistance = 0.00035;
+    pipeline.ssaoPass.maxDistance = 0.006;
+    pipeline.outputPass = new OutputPass();
+    pipeline.composer.addPass(pipeline.renderPass);
+    pipeline.composer.addPass(pipeline.ssaoPass);
+    pipeline.composer.addPass(pipeline.outputPass);
+    return pipeline;
+  } catch (error) {
+    disposeRenderPipeline(pipeline);
+    if (!pipeline.composer) renderTarget.dispose();
+    console.warn('TOVOQSOY SSAO pipeline unavailable; using direct ACES rendering.', error);
+    return null;
+  }
+}
+
 function downloadGlb(data, fileName) {
   const blob = new Blob([data], { type: 'model/gltf-binary' });
   const url = URL.createObjectURL(blob);
@@ -330,7 +384,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const resizeRef = useRef(null);
   const resumeRenderingRef = useRef(null);
   const cameraTweenRef = useRef(null);
-  const activeTabRef = useRef('visual');
+  const activeTabRef = useRef('3d');
   const reducedMotionRef = useRef(false);
   const hoveredIdRef = useRef(null);
   const drawingDialogRef = useRef(null);
@@ -340,7 +394,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const [selectedId, setSelectedId] = useState('1');
   const [hoveredId, setHoveredId] = useState(null);
   const [activePreset, setActivePreset] = useState('aerial');
-  const [activeTab, setActiveTab] = useState('visual');
+  const [activeTab, setActiveTab] = useState('3d');
   const [referenceIndex, setReferenceIndex] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => (
@@ -453,6 +507,8 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     let renderer;
     let controls;
     let scene;
+    let environmentTarget;
+    let renderPipeline;
     let disposeCreatedModel;
     let pickTargets = [];
     let animationFrame = 0;
@@ -462,6 +518,55 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerStart = null;
+
+    const disablePostProcessing = (error) => {
+      if (error) console.warn('TOVOQSOY SSAO disabled; continuing with direct ACES rendering.', error);
+      if (scene) scene.overrideMaterial = null;
+      if (renderer) {
+        renderer.autoClear = true;
+        renderer.setClearColor('#f3f5f6', 1);
+        renderer.setRenderTarget(null);
+      }
+      disposeRenderPipeline(renderPipeline);
+      renderPipeline = null;
+    };
+
+    const rebuildEnvironment = () => {
+      if (!renderer || !scene) return;
+      environmentTarget?.dispose();
+      environmentTarget = null;
+      scene.environment = null;
+      let generator;
+      let room;
+      try {
+        generator = new THREE.PMREMGenerator(renderer);
+        room = new RoomEnvironment();
+        environmentTarget = generator.fromScene(room, 0.035);
+        scene.environment = environmentTarget.texture;
+        scene.environmentIntensity = 0.72;
+        scene.environmentRotation.set(0, Math.PI * 0.18, 0);
+      } catch (error) {
+        console.warn('TOVOQSOY environment lighting unavailable; using studio lights only.', error);
+        scene.environment = null;
+      } finally {
+        room?.dispose();
+        generator?.dispose();
+      }
+    };
+
+    const renderScene = () => {
+      if (!renderer || renderer.getContext().isContextLost()) return;
+      if (renderPipeline) {
+        try {
+          renderPipeline.composer.render();
+          return;
+        } catch (error) {
+          disablePostProcessing(error);
+        }
+      }
+      renderer.setRenderTarget(null);
+      renderer.render(scene, cameraRef.current);
+    };
 
     const updateHoverCursor = (blockId) => {
       updateHovered(blockId);
@@ -528,6 +633,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
 
     const handleContextRestored = () => {
       contextAvailable = true;
+      rebuildEnvironment();
+      resizeRef.current?.();
+      if (renderer) renderer.shadowMap.needsUpdate = true;
       setErrorMessage('');
       setStatus('ready');
       resumeRenderingRef.current?.();
@@ -543,19 +651,25 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         canvas,
         antialias: true,
         alpha: false,
+        depth: true,
+        stencil: false,
         powerPreference: 'high-performance',
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setClearColor('#f3f5f6', 1);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.NeutralToneMapping;
-      renderer.toneMappingExposure = 1.04;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color('#f3f5f6');
       scene.fog = new THREE.Fog('#f3f5f6', 150, 340);
       sceneRef.current = scene;
+      rebuildEnvironment();
 
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
       cameraRef.current = camera;
@@ -574,24 +688,28 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       controls.addEventListener('start', handleControlStart);
       controlsRef.current = controls;
 
-      const hemisphere = new THREE.HemisphereLight(0xffffff, 0xaeb8b3, 2.1);
+      const hemisphere = new THREE.HemisphereLight(0xf4f8ff, 0xaab39f, 1.25);
       scene.add(hemisphere);
-      const sun = new THREE.DirectionalLight(0xffffff, 2.5);
-      sun.position.set(-42, 76, 48);
+      const sun = new THREE.DirectionalLight(0xfff8ed, 3.1);
+      sun.position.set(-62, 108, 76);
       sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048);
-      sun.shadow.camera.left = -95;
-      sun.shadow.camera.right = 95;
-      sun.shadow.camera.top = 95;
-      sun.shadow.camera.bottom = -95;
+      sun.shadow.camera.left = -82;
+      sun.shadow.camera.right = 82;
+      sun.shadow.camera.top = 82;
+      sun.shadow.camera.bottom = -82;
       sun.shadow.camera.near = 1;
-      sun.shadow.camera.far = 230;
-      sun.shadow.bias = -0.00025;
-      sun.shadow.normalBias = 0.025;
+      sun.shadow.camera.far = 360;
+      sun.shadow.bias = -0.00018;
+      sun.shadow.normalBias = 0.02;
       scene.add(sun);
-      const fill = new THREE.DirectionalLight(0xe8f0ff, 0.55);
-      fill.position.set(48, 32, -36);
+      scene.add(sun.target);
+      const fill = new THREE.DirectionalLight(0xe8f2ff, 0.9);
+      fill.position.set(68, 48, -52);
       scene.add(fill);
+      const frontFill = new THREE.DirectionalLight(0xffffff, 0.38);
+      frontFill.position.set(24, 30, 86);
+      scene.add(frontFill);
 
       const createdModel = createResidenceModel();
       const root = createdModel?.isObject3D
@@ -607,7 +725,20 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       const bounds = getResidentialBounds(root) || getBuildingsBounds(root);
       boundsRef.current = bounds;
       const heroView = heroViewRef.current;
-      const modelDiameter = Math.max(bounds.getSize(new THREE.Vector3()).length(), 45);
+      const modelSize = bounds.getSize(new THREE.Vector3());
+      const modelCenter = bounds.getCenter(new THREE.Vector3());
+      const modelDiameter = Math.max(modelSize.length(), 45);
+      const shadowSpan = Math.max(modelSize.x, modelSize.z) * 0.72;
+      sun.target.position.set(modelCenter.x, 0, modelCenter.z);
+      sun.position.copy(sun.target.position).add(
+        new THREE.Vector3(-0.58, 0.96, 0.72).normalize().multiplyScalar(modelDiameter * 1.25),
+      );
+      sun.shadow.camera.left = -shadowSpan;
+      sun.shadow.camera.right = shadowSpan;
+      sun.shadow.camera.top = shadowSpan;
+      sun.shadow.camera.bottom = -shadowSpan;
+      sun.shadow.camera.far = modelDiameter * 3;
+      sun.shadow.camera.updateProjectionMatrix();
       controls.maxDistance = Math.max(210, modelDiameter * 4);
       if (Number.isFinite(heroView?.fov)) camera.fov = heroView.fov;
       if (Number.isFinite(heroView?.near)) camera.near = heroView.near;
@@ -620,11 +751,26 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         if (disposed) return;
         const { width, height } = stage.getBoundingClientRect();
         if (!width || !height) return;
+        const displayWidth = Math.max(1, Math.round(width));
+        const displayHeight = Math.max(1, Math.round(height));
         const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
         if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
-        renderer.setSize(Math.max(1, width), Math.max(1, height), false);
-        camera.aspect = width / height;
+        renderer.setSize(displayWidth, displayHeight, false);
+        camera.aspect = displayWidth / displayHeight;
         camera.updateProjectionMatrix();
+        if (renderPipeline) {
+          try {
+            renderPipeline.composer.setPixelRatio(pixelRatio);
+            renderPipeline.composer.setSize(displayWidth, displayHeight);
+            const aoPixelRatio = Math.min(pixelRatio, 1.25);
+            renderPipeline.ssaoPass.setSize(
+              Math.max(1, Math.round(displayWidth * aoPixelRatio)),
+              Math.max(1, Math.round(displayHeight * aoPixelRatio)),
+            );
+          } catch (error) {
+            disablePostProcessing(error);
+          }
+        }
       };
       resizeRef.current = resize;
       if (typeof ResizeObserver !== 'undefined') {
@@ -637,6 +783,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       camera.position.copy(initialPose.position);
       controls.target.copy(initialPose.target);
       controls.update();
+      renderPipeline = createRenderPipeline(renderer, scene, camera);
+      resize();
+      renderer.shadowMap.needsUpdate = true;
 
       canvas.addEventListener('pointerdown', handlePointerDown);
       canvas.addEventListener('pointermove', handlePointerMove);
@@ -660,14 +809,14 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           }
         }
         controls.update();
-        renderer.render(scene, camera);
+        renderScene();
         animationFrame = window.requestAnimationFrame(animate);
       };
       resumeRenderingRef.current = () => {
         if (disposed || !contextAvailable || activeTabRef.current !== '3d' || animationFrame) return;
         animationFrame = window.requestAnimationFrame(animate);
       };
-      renderer.render(scene, camera);
+      renderScene();
       setStatus('ready');
       resumeRenderingRef.current();
     } catch (error) {
@@ -699,7 +848,13 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         scene?.remove(modelRoot);
         disposeCreatedModel();
       }
-      if (scene) disposeScene(scene);
+      disablePostProcessing();
+      if (scene) {
+        scene.environment = null;
+        disposeScene(scene);
+      }
+      environmentTarget?.dispose();
+      environmentTarget = null;
       if (renderer) {
         renderer.renderLists.dispose();
         renderer.dispose();
@@ -870,7 +1025,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           <div>
             <span className="r3d-eyebrow">TOVOQSOY RESIDENCE · INTERACTIVE MASTERPLAN</span>
             <h1>Makonni har tomondan kashf eting.</h1>
-            <p>Original me’moriy render · interaktiv bino tanlash · WebGL taqribiy maket alohida tabda</p>
+            <p>Interaktiv WebGL 3D · 1–4 AR o‘lcham / 5–6 BR footprint · Original render alohida tabda</p>
           </div>
         </div>
         <div className="r3d-header-actions">
@@ -895,11 +1050,11 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         <div className="r3d-main-column">
           <div className="r3d-viewbar">
             <div className="r3d-tabs" role="tablist" aria-label="Ko‘rinish turi" onKeyDown={handleTabKeyDown}>
-              <button id="r3d-tab-visual" type="button" role="tab" aria-selected={activeTab === 'visual'} aria-controls="r3d-visual-panel" tabIndex={activeTab === 'visual' ? 0 : -1} className={activeTab === 'visual' ? 'is-active' : ''} onClick={() => setActiveTab('visual')}>
-                <ImageIcon size={15} /> Vizual
-              </button>
               <button id="r3d-tab-3d" type="button" role="tab" aria-selected={activeTab === '3d'} aria-controls="r3d-3d-panel" tabIndex={activeTab === '3d' ? 0 : -1} className={activeTab === '3d' ? 'is-active' : ''} onClick={() => setActiveTab('3d')}>
                 <Box size={15} /> 3D maket
+              </button>
+              <button id="r3d-tab-visual" type="button" role="tab" aria-selected={activeTab === 'visual'} aria-controls="r3d-visual-panel" tabIndex={activeTab === 'visual' ? 0 : -1} className={activeTab === 'visual' ? 'is-active' : ''} onClick={() => setActiveTab('visual')}>
+                <ImageIcon size={15} /> Original render
               </button>
               <button id="r3d-tab-reference" type="button" role="tab" aria-selected={activeTab === 'reference'} aria-controls="r3d-reference-panel" tabIndex={activeTab === 'reference' ? 0 : -1} className={activeTab === 'reference' ? 'is-active' : ''} onClick={() => setActiveTab('reference')}>
                 <ImageIcon size={15} /> HD referens
