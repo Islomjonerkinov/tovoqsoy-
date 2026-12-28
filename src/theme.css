@@ -284,6 +284,85 @@
 [data-theme='light'] .sc-stage-badge.sc-stage-8 { color: #426c9b; }
 [data-theme='light'] .sc-stage-badge.sc-stage-9 { color: #8f620d; }
 
+[data-theme='light'] .r3d-block-stats dd { color: var(--r3d-text); }
+[data-theme='light'] :is(.sc-search-field input::placeholder, .sales-ops-search input::placeholder, .so-field input::placeholder, .so-field textarea::placeholder) { color: var(--shell-muted); opacity: 1; }
+
+[data-theme='light'] .sales-ops-sample-note { color: var(--so-muted); border-color: var(--so-line); background: var(--so-surface-raised); }
+[data-theme='light'] .sales-ops-panel-title h2,
+[data-theme='light'] .sales-ops-customer-cell strong,
+[data-theme='light'] .sales-ops-two-line strong,
+[data-theme='light'] .sales-ops-money,
+[data-theme='light'] .sales-ops-apartment > strong,
+[data-theme='light'] .sales-ops-deposit strong,
+[data-theme='light'] .sales-ops-contract-progress strong,
+[data-theme='light'] .sales-ops-empty h3,
+[data-theme='light'] .sales-ops-table-footer strong,
+[data-theme='light'] .so-modal-header h2,
+[data-theme='light'] .so-field input,
+[data-theme='light'] .so-field select,
+[data-theme='light'] .so-field textarea,
+[data-theme='light'] .so-detail-grid > div > strong,
+[data-theme='light'] .so-detail-grid > div > a,
+[data-theme='light'] .so-customer-summary strong,
+[data-theme='light'] .so-payment-preview > strong,
+[data-theme='light'] .so-booking-balance strong,
+[data-theme='light'] .so-action-section h3,
+[data-theme='light'] .so-contract-heading strong,
+[data-theme='light'] .so-finance-terms strong,
+[data-theme='light'] .so-contract-balance > div:last-child strong,
+[data-theme='light'] .so-next-payment > div > strong,
+[data-theme='light'] .so-manager-card strong,
+[data-theme='light'] .so-selected-contract > div:last-child > strong,
+[data-theme='light'] .so-receipt-title > strong,
+[data-theme='light'] .so-receipt-rows strong,
+[data-theme='light'] .so-receipt-manager > strong,
+[data-theme='light'] .so-reminder-summary > div > strong { color: var(--so-ink); }
+
+[data-theme='light'] .sales-ops-table { color: #34423a; }
+[data-theme='light'] .sales-ops-table th { color: var(--so-muted); border-color: var(--so-line); background: var(--so-surface-raised); }
+[data-theme='light'] .sales-ops-table td { color: #34423a; border-color: var(--so-line-soft); }
+[data-theme='light'] .sales-ops-select { color: var(--so-muted); border-color: var(--so-line); background: var(--so-input); }
+[data-theme='light'] .sales-ops-select select { color: var(--so-ink); }
+[data-theme='light'] .sales-ops-select select option { color: var(--so-ink); background: var(--so-surface); }
+[data-theme='light'] .sales-ops-search:focus-within,
+[data-theme='light'] .so-field input:focus,
+[data-theme='light'] .so-field select:focus,
+[data-theme='light'] .so-field textarea:focus { background: var(--so-surface); }
+[data-theme='light'] .sales-ops-search button { color: var(--so-muted); background: var(--so-surface-raised); }
+[data-theme='light'] .sales-ops-search button:hover { color: var(--so-ink); background: var(--so-line); }
+[data-theme='light'] .so-row-button:hover { color: var(--so-green-dark); border-color: var(--so-line); background: var(--so-green-light); }
+[data-theme='light'] .sales-ops-progress { background: var(--so-line); }
+[data-theme='light'] .sales-ops-apartment > span.sales-ops-reference { color: #8f620d; border-color: #e6d5aa; background: #fbf4df; }
+[data-theme='light'] .sales-ops-status-success { color: #08765d; }
+[data-theme='light'] .sales-ops-status-info,
+[data-theme='light'] .sales-ops-status-purple,
+[data-theme='light'] .sales-ops-status-neutral { color: #52655a; border-color: var(--so-line); }
+[data-theme='light'] .sales-ops-status-warning { color: #8f620d; }
+[data-theme='light'] .sales-ops-status-danger { color: #b84239; }
+[data-theme='light'] .so-booking-balance { border-color: var(--so-line); background: var(--so-line); }
+[data-theme='light'] .so-contract-balance > div:first-child strong { color: var(--so-success); }
+[data-theme='light'] .so-next-payment > span,
+[data-theme='light'] .so-manager-card > a,
+[data-theme='light'] .so-receipt-title > span,
+[data-theme='light'] .so-receipt-manager > a { color: var(--so-green-dark); }
+
+[data-theme='light'] .sc-personal-stats strong,
+[data-theme='light'] .sc-goal-team-copy > p b,
+[data-theme='light'] .sc-goal-personal-body > p b { color: var(--sc-ink); }
+[data-theme='light'] .sc-goal-progress { background: var(--sc-line); }
+
+[data-theme='light'] :is(.showroom-hotspot-label, .showroom-raster-badge, .showroom-featured-card, .showroom-zoom-controls, .showroom-camera-switcher) { color: var(--sr-text); border-color: var(--sr-border); background: rgba(255, 255, 255, .96); box-shadow: 0 8px 22px rgba(39, 64, 49, .14); }
+[data-theme='light'] .showroom-hotspot-label strong { color: var(--sr-green); }
+[data-theme='light'] .showroom-hotspot-label small,
+[data-theme='light'] .showroom-zoom-controls button,
+[data-theme='light'] .showroom-camera-button,
+[data-theme='light'] .showroom-camera-button > span { color: var(--sr-muted); }
+[data-theme='light'] .showroom-featured-card > b { color: var(--sr-green); }
+[data-theme='light'] .showroom-zoom-controls button:hover:not(:disabled),
+[data-theme='light'] .showroom-camera-button:hover { color: var(--sr-green); background: var(--sr-raised); }
+[data-theme='light'] .showroom-camera-button--active { color: var(--sr-green); border-color: var(--sr-border-strong); background: var(--sr-raised); }
+[data-theme='light'] .showroom-camera-button--active > span { color: var(--sr-green); }
+
 @media (max-width: 760px) {
   .shell-theme-toggle { width: 34px; height: 34px; }
 }
