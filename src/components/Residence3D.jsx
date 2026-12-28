@@ -29,7 +29,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createResidenceModel, loadOriginalResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
+import { loadOriginalResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
 import { assetUrl } from '../utils/assets';
 import ResidenceChess from './ResidenceChess';
 import ResidenceVisual from './ResidenceVisual';
@@ -371,7 +371,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const localToastTimerRef = useRef(null);
   const [status, setStatus] = useState('loading');
   const [errorMessage, setErrorMessage] = useState('');
-  const [sourceMode, setSourceMode] = useState('procedural');
+  const [sourceMode, setSourceMode] = useState('loading');
   const [glbLoadStatus, setGlbLoadStatus] = useState('loading');
   const [glbBlocks, setGlbBlocks] = useState([]);
   const [modelRevision, setModelRevision] = useState(0);
@@ -583,7 +583,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     if (!canvas || !stage) return undefined;
     setStatus('loading');
     setErrorMessage('');
-    setSourceMode('procedural');
+    setSourceMode('loading');
     setGlbLoadStatus('loading');
     setGlbBlocks([]);
 
@@ -592,10 +592,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     let scene;
     let environmentTarget;
     let renderPipeline;
-    let createdModel;
-    let proceduralRoot;
     let originalModel;
-    let disposeCreatedModel;
     let pickTargets = [];
     let animationFrame = 0;
     let resizeObserver;
@@ -723,8 +720,8 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       resizeRef.current?.();
       if (renderer) renderer.shadowMap.needsUpdate = true;
       setErrorMessage('');
-      setStatus('ready');
-      resumeRenderingRef.current?.();
+      setStatus(originalModel ? 'ready' : 'loading');
+      if (originalModel) resumeRenderingRef.current?.();
     };
 
     const handleControlStart = () => {
@@ -797,17 +794,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       frontFill.position.set(24, 30, 86);
       scene.add(frontFill);
 
-      createdModel = createResidenceModel();
-      const root = createdModel?.isObject3D
-        ? createdModel
-        : createdModel?.root || createdModel?.group || createdModel?.scene || createdModel?.model;
-      if (!root?.isObject3D) throw new Error('Residence model did not return a THREE.Object3D root.');
-      proceduralRoot = root;
-      disposeCreatedModel = typeof createdModel?.dispose === 'function' ? createdModel.dispose : null;
-      modelRootRef.current = root;
-      scene.add(root);
-      pickTargets = RESIDENCE_BLOCKS.map((block) => findBlockGroup(root, getBlockKey(block))).filter(Boolean);
-
       const updateModelMetrics = (nextRoot) => {
         nextRoot.updateWorldMatrix(true, true);
         const nextBounds = getResidentialBounds(nextRoot) || getBuildingsBounds(nextRoot);
@@ -838,7 +824,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         camera.updateProjectionMatrix();
         return { bounds: nextBounds, heroView: nextHeroView };
       };
-      const { bounds, heroView } = updateModelMetrics(root);
+      camera.position.set(50, 65, 85);
+      controls.target.set(0, 0, 0);
+      controls.update();
 
       const resize = () => {
         if (disposed) return;
@@ -872,10 +860,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       }
       window.addEventListener('resize', resize);
       resize();
-      const initialPose = getCameraPose('aerial', bounds, camera, heroView);
-      camera.position.copy(initialPose.position);
-      controls.target.copy(initialPose.target);
-      controls.update();
       renderPipeline = createRenderPipeline(renderer, scene, camera);
       resize();
       renderer.shadowMap.needsUpdate = true;
@@ -909,11 +893,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         if (disposed || !contextAvailable || activeTabRef.current !== '3d' || animationFrame) return;
         animationFrame = window.requestAnimationFrame(animate);
       };
-      renderScene();
-      setStatus('ready');
-      setModelRevision((revision) => revision + 1);
-      resumeRenderingRef.current();
-
       loadOriginalResidenceModel()
         .then((loadedModel) => {
           if (disposed) {
@@ -934,7 +913,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             camera.position.copy(nextPose.position);
             controls.target.copy(nextPose.target);
             controls.update();
-            scene.remove(proceduralRoot);
             renderer.shadowMap.needsUpdate = true;
             updateHovered(null);
             setAutoRotate(false);
@@ -945,25 +923,27 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             ));
             setSourceMode('glb');
             setGlbLoadStatus('ready');
+            setStatus('ready');
             setModelRevision((revision) => revision + 1);
             renderScene();
+            resumeRenderingRef.current?.();
           } catch (error) {
             scene.remove(loadedModel.root);
             loadedModel.dispose();
             originalModel = null;
-            if (!proceduralRoot.parent) scene.add(proceduralRoot);
-            modelRootRef.current = proceduralRoot;
-            pickTargets = RESIDENCE_BLOCKS.map((block) => findBlockGroup(proceduralRoot, getBlockKey(block))).filter(Boolean);
-            updateModelMetrics(proceduralRoot);
+            modelRootRef.current = null;
+            pickTargets = [];
             throw error;
           }
         })
         .catch((error) => {
           if (disposed) return;
-          console.warn('TOVOQSOY original GLB could not be loaded; procedural fallback remains active.', error);
+          console.error('TOVOQSOY original GLB could not be loaded:', error);
+          setErrorMessage('Original GLB yuklanmadi. Internet aloqasini tekshirib qayta yuklang yoki Original renderdan foydalaning.');
           setGlbLoadStatus('error');
-          setSourceMode('procedural');
+          setSourceMode('error');
           setGlbBlocks([]);
+          setStatus('error');
           setModelRevision((revision) => revision + 1);
         });
     } catch (error) {
@@ -990,14 +970,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       canvas.removeEventListener('pointerleave', handlePointerLeave);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-      if (proceduralRoot) {
-        scene?.remove(proceduralRoot);
-        if (disposeCreatedModel) disposeCreatedModel();
-        else {
-          disposeScene(proceduralRoot);
-          proceduralRoot.clear();
-        }
-      }
       if (originalModel) {
         scene?.remove(originalModel.root);
         originalModel.dispose();
@@ -1299,8 +1271,8 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                   <div className={`r3d-model-status r3d-model-status--${glbLoadStatus}`} role={glbLoadStatus === 'error' ? 'alert' : 'status'}>
                     {glbLoadStatus === 'loading' ? <LoaderCircle className="r3d-spin" size={14} /> : <Info size={14} />}
                     <span>{glbLoadStatus === 'loading'
-                      ? 'Original GLB yuklanmoqda · protsedural maket faol'
-                      : 'Original GLB yuklanmadi · protsedural fallback faol'}</span>
+                      ? 'Original GLB yuklanmoqda…'
+                      : 'Original GLB yuklanmadi'}</span>
                   </div>
                 )}
                 <div className="r3d-stage-controls">

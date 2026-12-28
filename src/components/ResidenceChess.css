@@ -1,13 +1,13 @@
-.chess-reference {
-  --chess-cell-size: 25px;
-  --chess-cell-height: 24px;
+.residence-chess.chess-reference {
+  --chess-cell-size: 36px;
+  --chess-cell-height: 30px;
   gap: 10px;
   background: var(--r3d-panel);
 }
 
-.chess-reference--plus {
-  --chess-cell-size: 30px;
-  --chess-cell-height: 30px;
+.residence-chess.chess-reference--plus {
+  --chess-cell-size: 42px;
+  --chess-cell-height: 34px;
 }
 
 .chess-reference-heading h2 { font-size: 19px; }

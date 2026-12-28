@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   BarChart3,
   Bell,
@@ -41,7 +42,8 @@ import { SalesReportsPage } from './components/sales/SalesReports';
 import Showroom from './components/Showroom';
 import DemoPage from './components/DemoPage';
 import { assetUrl } from './utils/assets';
-import apartments, { APARTMENT_STATUSES, SALES_MANAGER } from './data/apartments';
+import apartments from './data/chessApartments';
+import { APARTMENT_STATUSES, SALES_MANAGER } from './data/apartments';
 import { clients as initialClients, leads as initialLeads } from './data/salesData';
 import { initialSalesCustomers } from './data/salesOperationsData';
 
@@ -52,12 +54,12 @@ const navigation = [
       { id: 'dashboard', label: 'Reja-Maqsad', icon: LayoutDashboard },
       { id: 'leads', label: 'Lidlar', icon: Target },
       { id: 'customers', label: 'Mijozlar', icon: UsersRound },
-      { id: 'demo', label: 'Showroom', icon: Presentation, badge: '3D' },
     ],
   },
   {
     label: 'SOTUV',
     items: [
+      { id: 'demo', label: 'Showroom', icon: Presentation, badge: '3D' },
       { id: 'showroom', label: 'Xonadonlar', icon: Building2 },
       { id: 'bookings', label: 'Bronlar', icon: CalendarCheck },
       { id: 'contracts', label: 'Shartnomalar', icon: FileText },
@@ -191,7 +193,7 @@ function readStoredLeads() {
 }
 
 function formatArea(value) {
-  return Number(value).toFixed(1).replace('.', ',');
+  return Number.isFinite(value) ? Number(value).toFixed(1).replace('.', ',') : '—';
 }
 
 function ShellDialog({ eyebrow, title, onClose, children, compact = false }) {
@@ -548,8 +550,23 @@ function AppContent() {
       <div className="shell-main">
         <header className="shell-topbar">
           <div className="shell-topbar-left">
-            <button type="button" className="shell-icon-button shell-mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menyuni ochish"><Menu size={21} /></button>
+            <button type="button" className="shell-mobile-menu shell-icon-button" onClick={() => setMobileOpen(true)} aria-label="Menyuni ochish"><Menu size={21} /></button>
+            <button
+              type="button"
+              className="shell-icon-button shell-back-button"
+              onClick={() => window.history.length > 1 ? window.history.back() : navigate('dashboard')}
+              aria-label="Orqaga qaytish"
+              title="Orqaga"
+            ><ArrowLeft size={19} /></button>
             <div className="shell-breadcrumb"><span>Sotuv CRM</span><b>/</b><strong>{pageTitles[activePage]}</strong></div>
+            <button
+              type="button"
+              className="shell-icon-button shell-theme-toggle shell-theme-toggle--left"
+              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+              aria-label={theme === 'dark' ? 'Light rejimni yoqish' : 'Dark rejimni yoqish'}
+              aria-pressed={theme === 'light'}
+              title={theme === 'dark' ? 'Light rejim' : 'Dark rejim'}
+            >{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
           </div>
 
           <div className="shell-topbar-actions">
@@ -630,15 +647,6 @@ function AppContent() {
                 </div>
               )}
             </div>
-
-            <button
-              type="button"
-              className="shell-icon-button shell-theme-toggle"
-              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
-              aria-label={theme === 'dark' ? 'Light rejimni yoqish' : 'Dark rejimni yoqish'}
-              aria-pressed={theme === 'light'}
-              title={theme === 'dark' ? 'Light rejim' : 'Dark rejim'}
-            >{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
 
             <button type="button" className="shell-primary-button shell-topbar-cta" onClick={() => navigate(ctaTarget)} title={isDemoPage ? 'Sotuv voronkasiga o‘tish' : 'Showroom bo‘limini ochish'}>
               {isDemoPage ? <Plus size={17} /> : <Box size={17} />}<span>{ctaLabel}</span>
