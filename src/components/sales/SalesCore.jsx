@@ -705,7 +705,6 @@ function LeadDetailsModal({ lead, onClose, onUpdate }) {
 
 function LeadCard({ lead, onOpen, onDragStart, onDragEnd }) {
   const contactOverdue = dayDifference(lead.nextContact) < 0;
-  const showBudget = Number(lead.budget) >= 500000000;
 
   const handleKeyDown = (event) => {
     if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
@@ -738,7 +737,6 @@ function LeadCard({ lead, onOpen, onDragStart, onDragEnd }) {
       ><Phone size={11} />{lead.phone}</a>
       <div className="sc-lead-card-meta">
         <span className="sc-lead-source" title={lead.source}>{lead.source}</span>
-        {showBudget && <strong className="sc-lead-budget" title={formatMoney(lead.budget)}>{formatCompactMoney(lead.budget).replace(' so‘m', '')}</strong>}
         <span className={`sc-lead-owner ${lead.owner ? '' : 'sc-lead-owner-empty'}`} title={lead.owner || 'Mas’ul biriktirilmagan'}><Avatar name={lead.owner} small /><span className="sc-sr-only">{lead.owner || 'Mas’ul biriktirilmagan'}</span></span>
       </div>
     </article>
@@ -1016,7 +1014,7 @@ export function LeadsPage({ showToast }) {
                 onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropStage(null); }}
                 onDrop={(event) => dropLead(event, stage)}
               >
-                <header className="sc-kanban-column-header"><div><i className={`sc-stage-dot sc-stage-${stageIndex}`} /><h2>{stage}</h2><span>{stageLeads.length}</span></div><small>{formatCompactMoney(stageLeads.reduce((sum, lead) => sum + Number(lead.budget || 0), 0))}</small></header>
+                <header className="sc-kanban-column-header"><div><i className={`sc-stage-dot sc-stage-${stageIndex}`} /><h2>{stage}</h2><span>{stageLeads.length}</span></div></header>
                 <div className="sc-kanban-column-body">
                   {stageLeads.map((lead) => <LeadCard key={lead.id} lead={lead} onOpen={setSelectedLeadId} onDragStart={startDrag} onDragEnd={endDrag} />)}
                   {!stageLeads.length && <div className="sc-kanban-empty"><Building2 size={19} /><strong>Lid yo‘q</strong><span>Kartani shu bosqichga sudrang.</span></div>}
