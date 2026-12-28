@@ -7,6 +7,18 @@
     <meta name="description" content="TOVOQSOY Residence uy-joy sotuv CRM, xonadon boshqaruvi va interaktiv 3D showroom platformasi" />
     <link rel="icon" type="image/png" href="/images/residence-logo.png" />
     <title>TOVOQSOY Residence — Sotuv CRM va 3D Showroom</title>
+    <script>
+      try {
+        const savedTheme = localStorage.getItem('tovoqsoy.ui.theme');
+        const theme = savedTheme === 'light' || savedTheme === 'dark'
+          ? savedTheme
+          : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      } catch {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

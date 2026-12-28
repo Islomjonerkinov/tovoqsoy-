@@ -3,29 +3,33 @@ import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   BadgeCheck,
-  Building2,
   CalendarCheck,
+  ChevronUp,
   Info,
+  LayoutGrid,
+  List,
+  Palette,
   Phone,
+  RotateCcw,
+  SlidersHorizontal,
   UserRound,
   X,
 } from 'lucide-react';
 import chessApartments, {
   AR_APARTMENT_COUNTS,
-  BR_VISUAL_SAMPLE_COUNTS,
-  CHESS_BLOCKS,
+  COMMERCIAL_UNIT_COUNT,
+  CHESS_ENTRANCES,
   CHESS_FLOORS,
-  CHESS_SECTIONS,
 } from '../data/chessApartments';
 import { APARTMENT_STATUSES, featuredApartment } from '../data/apartments';
 import { addShowroomBooking } from '../data/crmStore';
 import { assetUrl } from '../utils/assets';
+import './ResidenceChess.css';
 
 const STATUS_ORDER = ['available', 'reserved', 'sold', 'unavailable'];
 const moneyFormatter = new Intl.NumberFormat('uz-UZ', { maximumFractionDigits: 0 });
 const numberFormatter = new Intl.NumberFormat('uz-UZ', { maximumFractionDigits: 1 });
 const AR_TOTAL = Object.values(AR_APARTMENT_COUNTS).reduce((sum, count) => sum + count, 0);
-const BR_TOTAL = Object.values(BR_VISUAL_SAMPLE_COUNTS).reduce((sum, count) => sum + count, 0);
 
 function getBlockId(apartment) {
   return String(apartment.blockId ?? apartment.building);
@@ -33,31 +37,12 @@ function getBlockId(apartment) {
 
 function getPlan(apartment) {
   if (apartment.id === featuredApartment.id) return featuredApartment.plan;
-  return Number(getBlockId(apartment)) <= 4
-    ? assetUrl(`/drawings/block-${getBlockId(apartment)}-typical.png`)
-    : assetUrl('/drawings/masterplan.png');
+  return assetUrl(`/drawings/block-${getBlockId(apartment)}-typical.png`);
 }
 
 function formatMoney(value) {
-  return `${moneyFormatter.format(value)} so‘m`;
+  return Number.isFinite(value) ? `${moneyFormatter.format(value)} so‘m` : 'Narx aniqlanmoqda';
 }
-
-function createLayout(blockId) {
-  const blockApartments = chessApartments.filter((apartment) => getBlockId(apartment) === blockId);
-  const sections = CHESS_SECTIONS.map((section) => {
-    const sectionApartments = blockApartments.filter((apartment) => apartment.section === section);
-    const slotCount = Math.max(...CHESS_FLOORS.map((floor) => (
-      sectionApartments.filter((apartment) => apartment.floor === floor).length
-    )));
-    return { id: section, slotCount };
-  });
-  return {
-    sections,
-    totalSlots: sections.reduce((sum, section) => sum + section.slotCount, 0),
-  };
-}
-
-const BLOCK_LAYOUTS = Object.fromEntries(CHESS_BLOCKS.map((block) => [block.id, createLayout(block.id)]));
 
 function ApartmentDrawer({ apartment, onClose, onOpenShowroom, showToast }) {
   const dialogRef = useRef(null);
@@ -72,12 +57,8 @@ function ApartmentDrawer({ apartment, onClose, onOpenShowroom, showToast }) {
   const blockId = getBlockId(apartment);
   const isFeatured = apartment.id === featuredApartment.id;
   const isAvailable = apartment.status === 'available';
-  const sourceLabel = isFeatured
-    ? 'Haqiqiy taklif'
-    : Number(blockId) <= 4 ? 'AR · namuna inventar' : 'BR · vizual namuna';
-  const planLabel = isFeatured
-    ? 'Xonadon rejasi'
-    : Number(blockId) <= 4 ? 'Tipik qavat rejasi · AR' : 'BR bosh reja · vizual namuna';
+  const sourceLabel = isFeatured ? 'Foydalanuvchi bergan haqiqiy namuna' : 'AR · screenshot inventari';
+  const planLabel = isFeatured ? 'Xonadon rejasi' : 'Tipik qavat rejasi · AR';
 
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -172,8 +153,8 @@ function ApartmentDrawer({ apartment, onClose, onOpenShowroom, showToast }) {
             <p>{blockId}-blok · {apartment.section}-podyezd · {apartment.floor}-qavat · {apartment.number}-xonadon</p>
           </div>
           <dl className="chess-apartment-stats">
-            <div><dt>Xonalar</dt><dd>{apartment.rooms} xonali</dd></div>
-            <div><dt>Maydon</dt><dd>{numberFormatter.format(apartment.area)} m²</dd></div>
+            <div><dt>Turi</dt><dd>{apartment.kind === 'commercial' ? 'Do‘kon' : `${apartment.rooms} xonali`}</dd></div>
+            <div><dt>Maydon</dt><dd>{Number.isFinite(apartment.area) ? `${numberFormatter.format(apartment.area)} m²` : 'Aniqlanmoqda'}</dd></div>
             <div><dt>Qavat</dt><dd>{apartment.floor} / 5</dd></div>
             <div><dt>Blok / podyezd</dt><dd>{blockId} / {apartment.section}</dd></div>
           </dl>
@@ -221,134 +202,137 @@ function ApartmentDrawer({ apartment, onClose, onOpenShowroom, showToast }) {
   );
 }
 
-export default function ResidenceChess({ selectedBlockId, onSelectBlock, onOpenShowroom, showToast }) {
-  const [blockFilter, setBlockFilter] = useState('all');
+export default function ResidenceChess({ selectedBlockId, onSelectBlock, onOpenShowroom, onOpenVisual, showToast }) {
   const [roomFilter, setRoomFilter] = useState('all');
+  const [colorMode, setColorMode] = useState('status');
+  const [expanded, setExpanded] = useState(false);
   const [selectedApartmentId, setSelectedApartmentId] = useState(null);
 
-  const visibleBlocks = useMemo(() => (
-    blockFilter === 'all' ? CHESS_BLOCKS : CHESS_BLOCKS.filter((block) => block.id === blockFilter)
-  ), [blockFilter]);
   const filteredApartments = useMemo(() => chessApartments.filter((apartment) => (
-    (blockFilter === 'all' || getBlockId(apartment) === blockFilter)
-    && (roomFilter === 'all' || apartment.rooms === Number(roomFilter))
-  )), [blockFilter, roomFilter]);
+    roomFilter === 'all' || apartment.rooms === Number(roomFilter)
+  )), [roomFilter]);
   const statusCounts = useMemo(() => filteredApartments.reduce((counts, apartment) => ({
     ...counts,
     [apartment.status]: (counts[apartment.status] || 0) + 1,
   }), {}), [filteredApartments]);
   const selectedApartment = chessApartments.find((apartment) => apartment.id === selectedApartmentId) || null;
 
-  const selectBlock = (blockId) => {
-    setBlockFilter(blockId);
-    onSelectBlock?.(blockId);
-  };
-
   const openApartment = (apartment) => {
     onSelectBlock?.(getBlockId(apartment));
     setSelectedApartmentId(apartment.id);
   };
 
+  const resetFilters = () => {
+    setRoomFilter('all');
+    setColorMode('status');
+    setExpanded(false);
+  };
+
   return (
-    <section className="residence-chess" id="r3d-chess-panel" role="tabpanel" aria-labelledby="r3d-tab-chess">
-      <header className="chess-heading">
+    <section className={`residence-chess chess-reference ${expanded ? 'chess-reference--plus' : ''}`} id="r3d-chess-panel" role="tabpanel" aria-labelledby="r3d-tab-chess">
+      <header className="chess-heading chess-reference-heading">
         <div>
-          <span>6 BLOK · YAGONA HOVLI</span>
-          <h2>Xonadonni blok va qavat bo‘yicha tanlang</h2>
+          <span>TOVOQSOY RESIDENCE</span>
+          <h2>Showroom</h2>
+          <p>Vizual xonadon tanlash va boshqaruv</p>
         </div>
         <div className="chess-source-totals" aria-label="Inventar ma’lumotlari">
-          <span><b>{AR_TOTAL}</b> AR</span>
-          <span><b>{BR_TOTAL}</b> BR vizual namuna</span>
-          <span><b>{AR_TOTAL + BR_TOTAL}</b> jami</span>
+          <span><b>{AR_TOTAL}</b> xonadon</span>
+          <span><b>{COMMERCIAL_UNIT_COUNT}</b> do‘kon</span>
+          <span><b>{AR_TOTAL + COMMERCIAL_UNIT_COUNT}</b> jami</span>
         </div>
       </header>
 
-      <div className="chess-toolbar">
-        <div className="chess-block-filter" role="group" aria-label="Blok bo‘yicha filtr">
-          <button type="button" className={blockFilter === 'all' ? 'is-active' : ''} aria-pressed={blockFilter === 'all'} onClick={() => setBlockFilter('all')}>Barchasi</button>
-          {CHESS_BLOCKS.map((block) => (
-            <button type="button" key={block.id} className={blockFilter === block.id ? 'is-active' : ''} aria-pressed={blockFilter === block.id} onClick={() => selectBlock(block.id)}>{block.id}</button>
+      <div className="chess-showroom-controls">
+        <div className="chess-view-tabs" role="group" aria-label="Showroom ko‘rinishi">
+          <button type="button" onClick={() => onOpenShowroom?.()} disabled={!onOpenShowroom}><List size={13} />Ro‘yxat</button>
+          <button type="button" className={!expanded ? 'is-active' : ''} aria-pressed={!expanded} onClick={() => setExpanded(false)}><LayoutGrid size={13} />Shaxmatka</button>
+          <button type="button" className={expanded ? 'is-active' : ''} aria-pressed={expanded} onClick={() => setExpanded(true)}>Shaxmatka+</button>
+          <button type="button" onClick={() => onOpenVisual?.()} disabled={!onOpenVisual}>Visual ko‘rish</button>
+        </div>
+        <div className="chess-color-mode" role="group" aria-label="Ranglash usuli">
+          <button type="button" className={colorMode === 'status' ? 'is-active' : ''} aria-pressed={colorMode === 'status'} onClick={() => setColorMode('status')}><Palette size={13} />Rangami</button>
+          <button type="button" className={colorMode === 'rooms' ? 'is-active' : ''} aria-pressed={colorMode === 'rooms'} onClick={() => setColorMode('rooms')}>Xona soni</button>
+        </div>
+        <div className="chess-legend" aria-label="Xonadon holatlari">
+          {STATUS_ORDER.map((status) => (
+            <span className={`chess-status chess-status--${status}`} key={status}><i />{APARTMENT_STATUSES[status].label}<b>{statusCounts[status] || 0}</b></span>
           ))}
         </div>
+        <button type="button" className="chess-reset" onClick={resetFilters} aria-label="Shaxmatka filtrlarini tiklash" title="Filtrlarni tiklash"><RotateCcw size={15} /></button>
+      </div>
+
+      <div className="chess-room-toolbar">
+        <span><SlidersHorizontal size={14} />Filtr</span>
+        <span>Xona:</span>
         <div className="chess-room-filter" role="group" aria-label="Xonalar soni bo‘yicha filtr">
           {['all', '1', '2', '3'].map((rooms) => (
-            <button type="button" key={rooms} className={roomFilter === rooms ? 'is-active' : ''} aria-pressed={roomFilter === rooms} onClick={() => setRoomFilter(rooms)}>{rooms === 'all' ? 'Barcha xonalar' : `${rooms} xona`}</button>
+            <button type="button" key={rooms} className={roomFilter === rooms ? 'is-active' : ''} aria-pressed={roomFilter === rooms} onClick={() => setRoomFilter(rooms)}>{rooms === 'all' ? 'Barchasi' : rooms}</button>
           ))}
         </div>
       </div>
 
       <div className="chess-data-note">
         <Info size={13} />
-        <p><strong>1–4 AR:</strong> blok inventari sonlari hujjat asosida. <strong>5–6 BR:</strong> alohida vizual namuna. Barcha narxlar, {featuredApartment.id} bundan mustasno, namuna.</p>
+        <p>Foydalanuvchi bergan screenshotdagi <strong>1-bino inventari</strong>. Maydon va narxlar namuna; 5–6-bloklar sotuvda emas, ular 3D va renderda saqlangan.</p>
         <span>{filteredApartments.length} ta ko‘rsatilmoqda</span>
       </div>
 
-      <div className="chess-board-scroll" tabIndex={0} aria-label="Shaxmatka jadvali. Keng jadvalni gorizontal surish mumkin.">
-        <div className="chess-board">
-          <div className="chess-floor-axis" aria-hidden="true">
-            <span className="chess-axis-spacer" />
-            {CHESS_FLOORS.map((floor) => <span className="chess-floor-label" key={floor}><b>{floor}</b> qavat</span>)}
-          </div>
-          <div className="chess-blocks">
-            {visibleBlocks.map((block) => {
-              const layout = BLOCK_LAYOUTS[block.id];
-              const gridStyle = { gridTemplateColumns: `repeat(${layout.totalSlots}, var(--chess-cell-size))` };
-              return (
-                <section className={`chess-block ${String(selectedBlockId) === block.id ? 'is-selected' : ''}`} key={block.id} aria-label={`${block.label}, ${block.apartmentCount} xonadon`}>
-                  <button type="button" className="chess-block-heading" onClick={() => selectBlock(block.id)} aria-pressed={blockFilter === block.id}>
-                    <span><Building2 size={14} />{block.label}</span>
-                    <small>{block.apartmentCount} · {block.source}{block.isVisualSample ? ' namuna' : ''}</small>
-                  </button>
-                  <div className="chess-sections-head" style={gridStyle}>
-                    {layout.sections.map((section) => <span key={section.id} style={{ gridColumn: `span ${section.slotCount}` }}>{section.id}-podyezd</span>)}
-                  </div>
-                  <div className="chess-block-floors">
-                    {CHESS_FLOORS.map((floor) => (
-                      <div className="chess-floor-row" style={gridStyle} key={floor}>
-                        {layout.sections.flatMap((section) => {
-                          const units = chessApartments.filter((apartment) => (
-                            getBlockId(apartment) === block.id && apartment.floor === floor && apartment.section === section.id
-                          ));
-                          return Array.from({ length: section.slotCount }, (_, slot) => {
+      <div className="chess-board-scroll" tabIndex={0} aria-label="1-bino shaxmatkasi. Keng jadvalni gorizontal surish mumkin.">
+        <div className="chess-reference-board">
+          <header className="chess-building-title"><strong>1-bino</strong><ChevronUp size={12} /></header>
+          <div className="chess-reference-content">
+            <div className="chess-floor-axis" aria-hidden="true">
+              <span className="chess-axis-spacer" />
+              {CHESS_FLOORS.map((floor) => <span className="chess-floor-label" key={floor}><b>{floor}</b></span>)}
+            </div>
+            <div className="chess-entrances">
+              {CHESS_ENTRANCES.map((entrance) => (
+                <section className={`chess-entrance ${String(selectedBlockId) === entrance.blockId ? 'is-selected' : ''}`} key={entrance.id} aria-label={entrance.label} style={{ '--chess-slots': entrance.slotCount }}>
+                  <button type="button" className="chess-entrance-title" onClick={() => onSelectBlock?.(entrance.blockId)} aria-pressed={String(selectedBlockId) === entrance.blockId}>{entrance.label}</button>
+                  <div className="chess-entrance-floors">
+                    {CHESS_FLOORS.map((floor) => {
+                      const units = chessApartments.filter((apartment) => apartment.section === entrance.id && apartment.floor === floor);
+                      return (
+                        <div className="chess-reference-row" key={floor}>
+                          {Array.from({ length: entrance.slotCount }, (_, slot) => {
                             const apartment = units[slot];
-                            if (!apartment) return <span className="chess-cell-empty" key={`${section.id}-empty-${slot}`} aria-hidden="true" />;
+                            if (!apartment) return <span className="chess-cell-empty" key={`${entrance.id}-${floor}-empty-${slot}`} aria-hidden="true" />;
                             if (roomFilter !== 'all' && apartment.rooms !== Number(roomFilter)) {
                               return <span className="chess-cell-filtered" key={apartment.id} aria-hidden="true" />;
                             }
                             const statusLabel = APARTMENT_STATUSES[apartment.status]?.label;
+                            const typeLabel = apartment.kind === 'commercial' ? 'do‘kon' : `${apartment.rooms} xona`;
+                            const areaLabel = Number.isFinite(apartment.area) ? `${numberFormatter.format(apartment.area)} m²` : 'maydon aniqlanmoqda';
+                            const roomClass = colorMode === 'rooms' ? ` chess-cell--room-${apartment.rooms || 'commercial'}` : '';
                             return (
                               <button
                                 type="button"
-                                className={`chess-cell chess-cell--${apartment.status}`}
+                                className={`chess-cell chess-cell--${apartment.status}${roomClass}`}
                                 key={apartment.id}
                                 data-apartment-id={apartment.id}
                                 data-status={apartment.status}
-                                data-rooms={apartment.rooms}
+                                data-rooms={apartment.rooms ?? undefined}
+                                data-commercial={apartment.kind === 'commercial' || undefined}
                                 onClick={() => openApartment(apartment)}
-                                aria-label={`${apartment.id}, ${apartment.rooms} xona, ${numberFormatter.format(apartment.area)} metr kvadrat, ${statusLabel}`}
-                                title={`${apartment.id} · ${apartment.rooms} xona · ${numberFormatter.format(apartment.area)} m² · ${statusLabel}`}
+                                aria-label={`${apartment.id}, ${typeLabel}, ${areaLabel}, ${statusLabel}`}
+                                title={`${apartment.id} · ${typeLabel} · ${areaLabel} · ${statusLabel}`}
                               >
                                 <strong>{apartment.number}</strong>
-                                <small>{apartment.rooms}x</small>
+                                {expanded && <small>{apartment.kind === 'commercial' ? 'D' : `${apartment.rooms}x`}</small>}
                               </button>
                             );
-                          });
-                        })}
-                      </div>
-                    ))}
+                          })}
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
-              );
-            })}
+              ))}
+            </div>
           </div>
         </div>
       </div>
-
-      <footer className="chess-legend" aria-label="Xonadon holatlari">
-        {STATUS_ORDER.map((status) => (
-          <span className={`chess-status chess-status--${status}`} key={status}><i />{APARTMENT_STATUSES[status].label}<b>{statusCounts[status] || 0}</b></span>
-        ))}
-      </footer>
 
       {selectedApartment && createPortal(
         <ApartmentDrawer

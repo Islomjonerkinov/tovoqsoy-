@@ -1348,6 +1348,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 selectedBlockId={selectedId}
                 onSelectBlock={selectChessBlock}
                 onOpenShowroom={onOpenShowroom}
+                onOpenVisual={() => setActiveTab('visual')}
                 showToast={notify}
               />
             )}
@@ -1362,7 +1363,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 <span>{isGlbMode ? '3 guruh · avto-fokus · R reset' : '1–6 blok tanlash · A avto-aylanish · R reset'}</span>
               </>
             ) : (
-              <><p><Grid3X3 size={14} /> Xonadon ustiga bosing · bloklar 3D maket bilan sinxron</p><span>AR 121 · BR 65 · JAMI 186</span></>
+              <><p><Grid3X3 size={14} /> Xonadon ustiga bosing · bloklar 3D maket bilan sinxron</p><span>121 xonadon · 13 do‘kon · JAMI 134</span></>
             )}
           </footer>
         </div>

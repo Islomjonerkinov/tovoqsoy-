@@ -17,11 +17,13 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Menu,
+  Moon,
   Phone,
   Plus,
   Presentation,
   RotateCcw,
   Search,
+  Sun,
   Target,
   UsersRound,
   WalletCards,
@@ -50,6 +52,7 @@ const navigation = [
       { id: 'dashboard', label: 'Reja-Maqsad', icon: LayoutDashboard },
       { id: 'leads', label: 'Lidlar', icon: Target },
       { id: 'customers', label: 'Mijozlar', icon: UsersRound },
+      { id: 'demo', label: 'Showroom', icon: Presentation, badge: '3D' },
     ],
   },
   {
@@ -71,7 +74,6 @@ const navigation = [
     label: 'BOSHQARUV',
     items: [
       { id: 'reports', label: 'Hisobotlar', icon: BarChart3 },
-      { id: 'demo', label: '3D Uchastka', icon: Presentation, badge: '3D' },
     ],
   },
 ];
@@ -86,7 +88,7 @@ const pageTitles = {
   payments: 'To‘lovlar',
   debts: 'Qarzdorlar',
   reports: 'Hisobotlar',
-  demo: '3D Uchastka',
+  demo: 'Showroom',
 };
 
 const pageIds = new Set(Object.keys(pageTitles));
@@ -248,6 +250,7 @@ function ShellDialog({ eyebrow, title, onClose, children, compact = false }) {
 
 function AppContent() {
   const [activePage, setActivePage] = useState(getPageFromLocation);
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
   const [focusMode, setFocusMode] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -301,6 +304,17 @@ function AppContent() {
   }, [navigate, showToast]);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f3f5f2' : '#0d0f0e');
+    try {
+      window.localStorage.setItem('tovoqsoy.ui.theme', theme);
+    } catch {
+      // Theme still works when persistent storage is unavailable.
+    }
+  }, [theme]);
 
   useEffect(() => {
     document.title = `${pageTitles[activePage]} — TOVOQSOY Residence`;
@@ -423,7 +437,7 @@ function AppContent() {
   const isPresentationPage = presentationPages.has(activePage);
   const isDemoPage = activePage === 'demo';
   const ctaTarget = isDemoPage ? 'leads' : 'demo';
-  const ctaLabel = isDemoPage ? 'Xonadon sotish' : '3D Uchastka';
+  const ctaLabel = isDemoPage ? 'Xonadon sotish' : 'Showroom';
 
   const chooseSearchResult = (result) => {
     navigate(result.page);
@@ -617,7 +631,16 @@ function AppContent() {
               )}
             </div>
 
-            <button type="button" className="shell-primary-button shell-topbar-cta" onClick={() => navigate(ctaTarget)} title={isDemoPage ? 'Sotuv voronkasiga o‘tish' : 'Interaktiv 3D uchastkani ochish'}>
+            <button
+              type="button"
+              className="shell-icon-button shell-theme-toggle"
+              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+              aria-label={theme === 'dark' ? 'Light rejimni yoqish' : 'Dark rejimni yoqish'}
+              aria-pressed={theme === 'light'}
+              title={theme === 'dark' ? 'Light rejim' : 'Dark rejim'}
+            >{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+
+            <button type="button" className="shell-primary-button shell-topbar-cta" onClick={() => navigate(ctaTarget)} title={isDemoPage ? 'Sotuv voronkasiga o‘tish' : 'Showroom bo‘limini ochish'}>
               {isDemoPage ? <Plus size={17} /> : <Box size={17} />}<span>{ctaLabel}</span>
             </button>
           </div>
@@ -630,7 +653,7 @@ function AppContent() {
       {modal === 'help' && (
         <ShellDialog eyebrow="TOVOQSOY RESIDENCE · QISQA QO‘LLANMA" title="Sotuv CRM qanday ishlaydi?" onClose={closeModal}>
           <div className="shell-help-list">
-            <article><span><Box size={19} /></span><div><h3>3D uchastkada blokni tanlang</h3><p>Interaktiv maketda blokni tanlab, “Xonadonlarni ko‘rish” orqali umumiy shaxmatkaga o‘ting. Ro‘yxatda qavat, xonalar soni hamda holat bo‘yicha variantlarni solishtiring.</p></div></article>
+            <article><span><Box size={19} /></span><div><h3>Showroomda blokni tanlang</h3><p>Interaktiv maketda blokni tanlab, “Xonadonlarni ko‘rish” orqali umumiy shaxmatkaga o‘ting. Ro‘yxatda qavat, xonalar soni hamda holat bo‘yicha variantlarni solishtiring.</p></div></article>
             <article><span><Target size={19} /></span><div><h3>Murojaatni sotuvgacha olib boring</h3><p>Lid kartasini bosqichlar orasida o‘tkazing, keyingi aloqa sanasini belgilang. Mijozlar bo‘limida aloqa va qiziqish tarixini yangilang.</p></div></article>
             <article><span><FileText size={19} /></span><div><h3>Bron, shartnoma va to‘lovni nazorat qiling</h3><p>Bron depoziti va muddatini kuzating, shartnoma holatini yangilang, qabul qilingan to‘lov uchun kvitansiya yarating.</p></div></article>
             <article><span><Search size={19} /></span><div><h3>Umumiy qidiruvdan foydalaning</h3><p>Yuqoridagi qidiruvga ism, telefon, lid ID yoki xonadon raqamini yozing. Klaviaturada “/” yoki Ctrl + K tugmasi ham qidiruvni ochadi.</p></div></article>

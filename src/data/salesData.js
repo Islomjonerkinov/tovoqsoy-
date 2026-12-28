@@ -11,7 +11,7 @@ export const referenceApartment = {
   managerPhone: '+998 78 555 50 20',
 };
 
-export const leadStages = ['Yangi', 'Aloqaga chiqildi', 'Taqdimot', 'Muzokara', 'Bron'];
+export const leadStages = ['Yangi', 'Qayta aloqa', 'Ko‘tarmadi', 'Aloqaga chiqildi', 'Kelmoqchi', 'Qilmoqchi', 'Taqdimot', 'Muzokara', 'Bron', 'Shartnoma'];
 
 export const salesManagers = [
   { name: 'Firuza Risqoliyeva', phone: '+998 78 555 50 20', isReference: true },
