@@ -709,7 +709,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       sceneRef.current = scene;
       rebuildEnvironment();
 
-      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 600);
       cameraRef.current = camera;
 
       controls = new OrbitControls(camera, canvas);

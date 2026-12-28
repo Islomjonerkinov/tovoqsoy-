@@ -331,6 +331,11 @@ export async function loadOriginalResidenceModel() {
   try {
     if (!root?.isObject3D) throw new Error('Original GLB did not contain a THREE.Scene root.');
     root.updateMatrixWorld(true);
+    const asphalt = root.getObjectByName('Hudud_asphalt');
+    if (asphalt) {
+      asphalt.position.y -= 0.005;
+      root.updateMatrixWorld(true);
+    }
     const buildingBounds = new THREE.Box3();
     const blocks = ORIGINAL_RESIDENCE_GROUPS.map((definition) => {
       const group = root.getObjectByName(definition.groupName);
@@ -361,6 +366,14 @@ export async function loadOriginalResidenceModel() {
       if (!object.isMesh) return;
       object.castShadow = true;
       object.receiveShadow = true;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => {
+        const offset = material.name === 'line' ? -2 : material.name === 'solar' ? -1 : 0;
+        if (!offset) return;
+        material.polygonOffset = true;
+        material.polygonOffsetFactor = offset;
+        material.polygonOffsetUnits = offset;
+      });
     });
 
     const sourceCamera = gltf.cameras.find((camera) => camera.name === 'kamera') || root.getObjectByName('kamera');
@@ -384,7 +397,7 @@ export async function loadOriginalResidenceModel() {
         position: cameraPosition,
         target: target.toArray(),
         fov: sourceCamera?.isPerspectiveCamera ? sourceCamera.fov : THREE.MathUtils.radToDeg(0.5446891587068581),
-        near: sourceCamera?.isPerspectiveCamera ? sourceCamera.near : 0.1,
+        near: 0.5,
         far: sourceCamera?.isPerspectiveCamera ? sourceCamera.far : 1000,
         preservePosition: true,
         padding: 1.02,
@@ -519,7 +532,7 @@ export function createResidenceModel() {
     ],
     target: [SITE_LAYOUT.centralCourtyard.x, 4.5, SITE_LAYOUT.centralCourtyard.z - 4],
     fov: 40,
-    near: 0.1,
+    near: 0.5,
     far: 800,
     fitRootBounds: false,
     fitBuildingBounds: false,
