@@ -17,6 +17,7 @@ import {
   Home,
   LayoutDashboard,
   LifeBuoy,
+  Laptop,
   Menu,
   Moon,
   Phone,
@@ -655,7 +656,6 @@ function AppContent() {
         </header>
 
         <main className={`shell-content ${isPresentationPage ? 'shell-content--showroom' : ''}`}>{renderPage()}</main>
-        <footer className="shell-footer"><span>© 2026 TOVOQSOY Residence</span><span>Uy-joy sotuv CRM · Lokal namuna muhiti</span></footer>
       </div>
 
       {modal === 'help' && (
@@ -667,6 +667,7 @@ function AppContent() {
             <article><span><Search size={19} /></span><div><h3>Umumiy qidiruvdan foydalaning</h3><p>Yuqoridagi qidiruvga ism, telefon, lid ID yoki xonadon raqamini yozing. Klaviaturada “/” yoki Ctrl + K tugmasi ham qidiruvni ochadi.</p></div></article>
           </div>
           <div className="shell-support-card"><span><Phone size={18} /></span><div><strong>{SALES_MANAGER.name}</strong><small>TOVOQSOY Residence sotuv ofisi</small></div><a href={`tel:${SALES_MANAGER.phoneHref}`}>{SALES_MANAGER.phone}</a></div>
+          <div className="shell-support-card shell-developer-card"><span><Laptop size={18} /></span><div><strong>Developer</strong><small>CRM ni programisti</small></div><a href="tel:+998990602575">+998 99 060 25 75</a></div>
           <footer className="shell-dialog-actions"><button type="button" className="shell-primary-button" onClick={closeModal}>Tushunarli <CheckCircle2 size={16} /></button></footer>
         </ShellDialog>
       )}
