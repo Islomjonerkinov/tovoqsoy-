@@ -378,6 +378,11 @@
 [data-theme='light'] .showroom-sample-notice { color: #80600e; }
 [data-theme='light'] .showroom-sample-notice strong { color: #654900; }
 
+[data-theme='light'] .showroom-chess-cell--available { color: #063c2e; border-color: transparent; background: #00c58d; }
+[data-theme='light'] .showroom-chess-cell--reserved { color: #513500; border-color: transparent; background: #f5b936; }
+[data-theme='light'] .showroom-chess-cell--sold { color: #ffffff; border-color: transparent; background: #f84852; }
+[data-theme='light'] .showroom-chess-cell--unavailable { color: #ffffff; border-color: transparent; background: #64716a; }
+
 @media (max-width: 760px) {
   .shell-theme-toggle { width: 34px; height: 34px; }
 }
