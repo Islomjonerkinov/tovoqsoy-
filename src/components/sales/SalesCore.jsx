@@ -632,7 +632,10 @@ function NewLeadModal({ leads, onClose, onSave }) {
 function LeadDetailsModal({ lead, onClose, onUpdate }) {
   const [details, setDetails] = useState({ stage: lead.stage, owner: lead.owner, nextContact: lead.nextContact || '' });
   const [note, setNote] = useState('');
+  const [noteError, setNoteError] = useState('');
   const [error, setError] = useState('');
+  const noteFieldId = useId();
+  const noteErrorId = `${noteFieldId}-error`;
   const manager = salesManagers.find((item) => item.name === details.owner);
 
   const saveDetails = (event) => {
@@ -647,10 +650,15 @@ function LeadDetailsModal({ lead, onClose, onUpdate }) {
 
   const addNote = (event) => {
     event.preventDefault();
-    if (!note.trim()) return;
-    const notes = [...(lead.notes || []), { id: `NT-${Date.now()}`, text: note.trim(), date: todayISO(), author: details.owner || 'Biriktirilmagan' }];
+    const text = note.trim();
+    if (!text) {
+      setNoteError('Izoh matnini kiriting.');
+      return;
+    }
+    const notes = [...(lead.notes || []), { id: `NT-${Date.now()}`, text, date: todayISO(), author: details.owner || 'Biriktirilmagan' }];
     onUpdate(lead.id, { notes }, 'Yangi izoh qo‘shildi');
     setNote('');
+    setNoteError('');
   };
 
   return (
@@ -694,9 +702,24 @@ function LeadDetailsModal({ lead, onClose, onUpdate }) {
         <div className="sc-notes-list">
           {lead.notes?.length ? [...lead.notes].reverse().map((item) => <article key={item.id}><p>{item.text}</p><footer><span>{item.author}</span><time dateTime={item.date}>{formatDate(item.date, true)}</time></footer></article>) : <p className="sc-no-notes">Hozircha izoh yozilmagan.</p>}
         </div>
-        <form className="sc-note-form" onSubmit={addNote}>
-          <label className="sc-field"><span>Yangi izoh</span><textarea rows="3" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Suhbat natijasini yozing" /></label>
-          <button type="submit" className="sc-button sc-button-secondary" disabled={!note.trim()}><Plus size={16} />Izoh qo‘shish</button>
+        <form className="sc-note-form" onSubmit={addNote} noValidate>
+          <label className="sc-field" htmlFor={noteFieldId}>
+            <span>Yangi izoh</span>
+            <textarea
+              id={noteFieldId}
+              rows="3"
+              value={note}
+              onChange={(event) => {
+                setNote(event.target.value);
+                setNoteError('');
+              }}
+              placeholder="Suhbat natijasini yozing"
+              aria-invalid={noteError ? true : undefined}
+              aria-describedby={noteError ? noteErrorId : undefined}
+            />
+          </label>
+          {noteError && <p className="sc-form-error sc-note-error" id={noteErrorId} role="alert"><AlertCircle size={15} />{noteError}</p>}
+          <button type="submit" className="sc-button sc-button-secondary"><Plus size={16} />Izoh qo‘shish</button>
         </form>
       </section>
     </SalesModal>

@@ -12,20 +12,23 @@ const PAN_STEP = 40;
 const HOTSPOTS = [
   {
     id: '1',
+    blockId: '5',
     pair: 'Chap juftlik',
-    source: 'AR',
+    source: 'BR',
     label: [371, 213],
     points: [[317, 145], [409, 136], [416, 244], [394, 302], [326, 273]],
   },
   {
     id: '2',
+    blockId: '6',
     pair: 'Chap juftlik',
-    source: 'AR',
+    source: 'BR',
     label: [395, 347],
     points: [[326, 273], [394, 302], [416, 244], [438, 272], [452, 382], [464, 399], [457, 429], [340, 397], [326, 332]],
   },
   {
     id: '3',
+    blockId: '4',
     pair: 'Orqa juftlik',
     source: 'AR',
     label: [524, 169],
@@ -33,6 +36,7 @@ const HOTSPOTS = [
   },
   {
     id: '4',
+    blockId: '3',
     pair: 'Orqa juftlik',
     source: 'AR',
     label: [676, 160],
@@ -40,15 +44,17 @@ const HOTSPOTS = [
   },
   {
     id: '5',
+    blockId: '2',
     pair: 'O‘ng juftlik',
-    source: 'BR',
+    source: 'AR',
     label: [861, 147],
     points: [[754, 70], [814, 69], [987, 178], [989, 198], [923, 213], [835, 197], [781, 210], [771, 165]],
   },
   {
     id: '6',
+    blockId: '1',
     pair: 'O‘ng juftlik',
-    source: 'BR',
+    source: 'AR',
     label: [870, 275],
     points: [[744, 222], [832, 194], [923, 213], [989, 198], [1001, 216], [978, 305], [958, 324], [780, 357], [743, 337]],
   },
@@ -204,7 +210,7 @@ export default function ResidenceVisual({ selectedId, onSelectBlock }) {
           >
             <img
               src={assetUrl('/images/residence-reference-100.png')}
-              alt="TOVOQSOY Residence: 1–2 chap, 3–4 orqa va 5–6 o‘ng bloklar, yagona platforma va hovli"
+              alt="TOVOQSOY Residence: 5–6 chap, 4–3 orqa va 2–1 o‘ng bloklar, yagona platforma va hovli"
               width={REFERENCE_WIDTH}
               height={REFERENCE_HEIGHT}
               draggable={false}
@@ -219,22 +225,23 @@ export default function ResidenceVisual({ selectedId, onSelectBlock }) {
                 <g key={hotspot.id}>
                   <polygon
                     points={getPolygonPoints(hotspot.points)}
-                    className={`residence-visual-hotspot ${String(selectedId) === hotspot.id ? 'is-selected' : ''}`}
+                    className={`residence-visual-hotspot ${String(selectedId) === hotspot.blockId ? 'is-selected' : ''}`}
                     role="button"
                     tabIndex={0}
                     focusable="true"
                     fill="transparent"
                     pointerEvents="all"
-                    data-block-id={hotspot.id}
+                    data-hotspot-id={hotspot.id}
+                    data-block-id={hotspot.blockId}
                     data-source={hotspot.source}
                     data-pair={hotspot.pair}
-                    aria-label={`${hotspot.id}-blokni tanlash · ${hotspot.pair} · ${hotspot.source}`}
-                    aria-pressed={String(selectedId) === hotspot.id}
-                    onClick={() => onSelectBlock?.(hotspot.id)}
+                    aria-label={`${hotspot.blockId}-blokni tanlash · ${hotspot.pair} · ${hotspot.source}`}
+                    aria-pressed={String(selectedId) === hotspot.blockId}
+                    onClick={() => onSelectBlock?.(hotspot.blockId)}
                     onKeyDown={(event) => {
                       if (!['Enter', ' ', 'Spacebar'].includes(event.key)) return;
                       event.preventDefault();
-                      onSelectBlock?.(hotspot.id);
+                      onSelectBlock?.(hotspot.blockId);
                     }}
                   />
                   <g
@@ -244,7 +251,7 @@ export default function ResidenceVisual({ selectedId, onSelectBlock }) {
                     pointerEvents="none"
                   >
                     <circle r="13.5" />
-                    <text textAnchor="middle" dominantBaseline="central">{hotspot.id}</text>
+                    <text textAnchor="middle" dominantBaseline="central">{hotspot.blockId}</text>
                   </g>
                 </g>
               ))}

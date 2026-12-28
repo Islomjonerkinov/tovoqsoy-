@@ -1170,137 +1170,6 @@
   line-height: 1.5;
 }
 
-.r3d-reference {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) 100px;
-  background: #0e1412;
-}
-
-.r3d-reference-main {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.r3d-reference-main > img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.r3d-reference-main::after {
-  position: absolute;
-  inset: 38% 0 0;
-  background: linear-gradient(transparent, rgba(7, 12, 10, .8));
-  content: '';
-  pointer-events: none;
-}
-
-.r3d-reference-caption {
-  position: absolute;
-  z-index: 1;
-  bottom: 24px;
-  left: 25px;
-  max-width: 510px;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, .35);
-}
-
-.r3d-reference-caption > span {
-  display: block;
-  margin-bottom: 7px;
-  color: #e0c58f;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 1.4px;
-}
-
-.r3d-reference-caption h2 {
-  font-size: clamp(20px, 2.3vw, 30px);
-  font-weight: 520;
-  letter-spacing: -.6px;
-}
-
-.r3d-reference-caption p {
-  margin-top: 6px;
-  color: rgba(255, 255, 255, .72);
-  font-size: 10px;
-  line-height: 1.55;
-}
-
-.r3d-hd-badge {
-  position: absolute;
-  z-index: 1;
-  top: 18px;
-  right: 18px;
-  padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, .3);
-  border-radius: 5px;
-  color: #fff;
-  background: rgba(10, 15, 13, .45);
-  backdrop-filter: blur(10px);
-  font-size: 8px;
-  font-weight: 750;
-  letter-spacing: 1px;
-}
-
-.r3d-reference-thumbs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 9px;
-  border-top: 1px solid var(--r3d-border);
-}
-
-.r3d-reference-thumbs button {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 10px;
-  padding: 5px;
-  overflow: hidden;
-  border: 1px solid transparent !important;
-  border-radius: 7px;
-  color: var(--r3d-muted);
-  background: rgba(255, 255, 255, .02);
-  text-align: left;
-}
-
-.r3d-reference-thumbs button:hover {
-  background: rgba(255, 255, 255, .05);
-}
-
-.r3d-reference-thumbs button.is-active {
-  color: var(--r3d-accent-light);
-  border-color: rgba(198, 165, 106, .48) !important;
-  background: rgba(198, 165, 106, .055);
-}
-
-.r3d-reference-thumbs img {
-  width: 83px;
-  height: 100%;
-  min-height: 62px;
-  border-radius: 4px;
-  object-fit: cover;
-}
-
-.r3d-reference-thumbs button > span {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.r3d-reference-thumbs small {
-  color: var(--r3d-dim);
-  font-size: 8px;
-  font-weight: 500;
-}
-
 .residence-chess {
   --chess-cell-size: 32px;
   position: absolute;
@@ -2304,10 +2173,6 @@
     min-width: 0;
     padding: 6px;
   }
-
-  .r3d-reference-thumbs img {
-    width: 64px;
-  }
 }
 
 @media (max-width: 1040px) {
@@ -2484,20 +2349,6 @@
     padding: 12px;
   }
 
-  .r3d-reference-thumbs button {
-    justify-content: center;
-  }
-
-  .r3d-reference-thumbs img {
-    width: 100%;
-    height: 58px;
-    min-height: 0;
-  }
-
-  .r3d-reference-thumbs button > span {
-    display: none;
-  }
-
   .r3d-webgl-error {
     align-content: center;
     flex-wrap: wrap;
@@ -2615,33 +2466,6 @@
   .r3d-scene-label {
     font-size: 7px;
     letter-spacing: .4px;
-  }
-
-  .r3d-reference {
-    grid-template-rows: minmax(0, 1fr) 84px;
-  }
-
-  .r3d-reference-caption {
-    right: 18px;
-    bottom: 19px;
-    left: 18px;
-  }
-
-  .r3d-reference-caption h2 {
-    font-size: 21px;
-  }
-
-  .r3d-reference-caption p {
-    font-size: 9px;
-  }
-
-  .r3d-reference-thumbs {
-    gap: 5px;
-    padding: 7px;
-  }
-
-  .r3d-reference-thumbs img {
-    height: 52px;
   }
 
   .r3d-webgl-error {

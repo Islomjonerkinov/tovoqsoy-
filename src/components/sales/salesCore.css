@@ -1463,19 +1463,24 @@
 }
 
 .sc-drawer-backdrop {
-  place-items: stretch end;
+  place-items: stretch start;
   padding: 0;
 }
 
 .sc-modal-drawer {
+  position: fixed;
+  top: 0;
+  right: auto;
+  bottom: 0;
+  left: 0;
   width: min(620px, 100vw);
   max-width: 620px;
   height: 100dvh;
   max-height: 100dvh;
   border-top: 0;
-  border-right: 0;
   border-bottom: 0;
-  border-radius: 10px 0 0 10px;
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
   animation: sc-drawer-in .2s ease;
 }
 
@@ -1915,6 +1920,11 @@
   margin-top: 11px;
 }
 
+.sc-note-form .sc-form-error {
+  width: 100%;
+  margin-top: 0 !important;
+}
+
 .sc-note-form .sc-button {
   min-height: 31px;
   font-size: 9px;
@@ -1973,7 +1983,7 @@
 }
 
 @keyframes sc-drawer-in {
-  from { opacity: 0; transform: translateX(24px); }
+  from { opacity: 0; transform: translateX(-24px); }
   to { opacity: 1; transform: translateX(0); }
 }
 

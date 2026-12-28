@@ -41,34 +41,13 @@ const BR_FOOTPRINT_AREAS = Object.freeze({ 5: 485, 6: 749 });
 const COURTYARD_LAYOUT_LABEL = '6 BLOK · YAGONA HOVLI';
 const COURTYARD_LAYOUT_DESCRIPTION = '1–6 bino yagona platforma va ochiq hovli, parking-landshaft bilan';
 
-const REFERENCE_IMAGES = [
-  {
-    src: assetUrl('/images/residence-aerial-hd.jpg'),
-    label: 'Aerial',
-    title: 'Umumiy me’moriy kompozitsiya',
-    description: 'Chap va o‘ng L massalar hamda orqa uzun bino yagona ochiq hovlini o‘raydi; markazda parking, yashil piyodalar yo‘li va oldingi katta gazon bor.',
-  },
-  {
-    src: assetUrl('/images/residence-exterior.jpg'),
-    label: 'Fasad',
-    title: 'Premium fasad detallari',
-    description: 'Vertikal oq ramkalar, baland oynalar va to‘q akcentlar.',
-  },
-  {
-    src: assetUrl('/images/residence-courtyard.jpg'),
-    label: 'Hovli',
-    title: 'Ichki hovli muhiti',
-    description: 'Piyodalar yo‘laklari, yashil maydonlar va dam olish zonalar.',
-  },
-];
-
 const CAMERA_PRESETS = [
   { id: 'aerial', label: 'Aerial' },
   { id: 'courtyard', label: 'Hovli' },
   { id: 'facade', label: 'Fasad' },
   { id: 'perspective', label: '3D' },
 ];
-const TAB_IDS = ['3d', 'visual', 'reference', 'chess'];
+const TAB_IDS = ['3d', 'visual', 'chess'];
 
 function getBlockKey(block) {
   return String(block?.id ?? block?.blockId ?? block?.number ?? '');
@@ -399,8 +378,8 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const [selectedId, setSelectedId] = useState('1');
   const [hoveredId, setHoveredId] = useState(null);
   const [activePreset, setActivePreset] = useState('aerial');
-  const [activeTab, setActiveTab] = useState('3d');
-  const [referenceIndex, setReferenceIndex] = useState(0);
+  const [storedActiveTab, setActiveTab] = useState('3d');
+  const activeTab = TAB_IDS.includes(storedActiveTab) ? storedActiveTab : '3d';
   const [autoRotate, setAutoRotate] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => (
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -432,7 +411,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       : [{ src: getMasterplanPath(selectedBlock), label: 'BR umumiy reja' }];
   }, [selectedBlock]);
   const selectedPdf = useMemo(() => getPdfPath(selectedBlock, selectedDrawings), [selectedBlock, selectedDrawings]);
-  const referenceImage = REFERENCE_IMAGES[referenceIndex];
   const activeDrawing = selectedDrawings[drawingIndex] || selectedDrawings[0];
 
   const notify = useCallback((message) => {
@@ -561,9 +539,18 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   }, [focus, drawingOpen, onToggleFocus]);
 
   useEffect(() => {
+    if (storedActiveTab !== activeTab) setActiveTab('3d');
+  }, [activeTab, storedActiveTab]);
+
+  useEffect(() => {
     activeTabRef.current = activeTab;
     if (activeTab === '3d') resumeRenderingRef.current?.();
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!isGlbMode || selectedBlock || !glbBlocks.length) return;
+    setSelectedId(getBlockKey(glbBlocks[0]));
+  }, [glbBlocks, isGlbMode, selectedBlock]);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -726,7 +713,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       contextAvailable = false;
       window.cancelAnimationFrame(animationFrame);
       animationFrame = 0;
-      setErrorMessage('WebGL aloqasi uzildi. HD renderlarni ko‘rishingiz yoki sahifani qayta yuklab, 3D maketni tiklashingiz mumkin.');
+      setErrorMessage('WebGL aloqasi uzildi. Original renderni ko‘rishingiz yoki sahifani qayta yuklab, 3D maketni tiklashingiz mumkin.');
       setStatus('error');
     };
 
@@ -981,7 +968,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         });
     } catch (error) {
       console.error('TOVOQSOY WebGL viewer initialization failed:', error);
-      setErrorMessage('WebGL ishga tushmadi. Brauzerda hardware acceleration yoqilganini tekshiring; loyihani HD renderlarda ko‘rishda davom etishingiz mumkin.');
+      setErrorMessage('WebGL ishga tushmadi. Brauzerda hardware acceleration yoqilganini tekshiring; loyihani Original renderda ko‘rishda davom etishingiz mumkin.');
       setStatus('error');
     }
 
@@ -1239,9 +1226,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
               <button id="r3d-tab-visual" type="button" role="tab" aria-selected={activeTab === 'visual'} aria-controls="r3d-visual-panel" tabIndex={activeTab === 'visual' ? 0 : -1} className={activeTab === 'visual' ? 'is-active' : ''} onClick={() => setActiveTab('visual')}>
                 <ImageIcon size={15} /> Original render
               </button>
-              <button id="r3d-tab-reference" type="button" role="tab" aria-selected={activeTab === 'reference'} aria-controls="r3d-reference-panel" tabIndex={activeTab === 'reference' ? 0 : -1} className={activeTab === 'reference' ? 'is-active' : ''} onClick={() => setActiveTab('reference')}>
-                <ImageIcon size={15} /> HD referens
-              </button>
               <button id="r3d-tab-chess" type="button" role="tab" aria-selected={activeTab === 'chess'} aria-controls="r3d-chess-panel" tabIndex={activeTab === 'chess' ? 0 : -1} className={activeTab === 'chess' ? 'is-active' : ''} onClick={() => setActiveTab('chess')}>
                 <Grid3X3 size={15} /> Shaxmatka
               </button>
@@ -1355,29 +1339,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
               <div className="r3d-webgl-error" role="alert">
                 <Info size={24} />
                 <div><strong>3D ko‘rinish vaqtincha mavjud emas</strong><p>{errorMessage}</p></div>
-                <button type="button" className="r3d-button r3d-button--light" onClick={() => setActiveTab('reference')}>HD renderlarni ochish <ArrowUpRight size={16} /></button>
-              </div>
-            )}
-
-            {activeTab === 'reference' && (
-              <div className="r3d-reference" id="r3d-reference-panel" role="tabpanel" aria-label="HD me’moriy renderlar" aria-labelledby="r3d-tab-reference">
-                <div className="r3d-reference-main">
-                  <img src={referenceImage.src} alt={referenceImage.title} />
-                  <div className="r3d-reference-caption">
-                    <span>0{referenceIndex + 1} / 0{REFERENCE_IMAGES.length} · HD REFERENCE</span>
-                    <h2>{referenceImage.title}</h2>
-                    <p>{referenceImage.description}</p>
-                  </div>
-                  <span className="r3d-hd-badge">HD</span>
-                </div>
-                <div className="r3d-reference-thumbs" aria-label="HD renderni tanlash">
-                  {REFERENCE_IMAGES.map((image, index) => (
-                    <button type="button" key={image.src} className={referenceIndex === index ? 'is-active' : ''} aria-pressed={referenceIndex === index} onClick={() => setReferenceIndex(index)}>
-                      <img src={image.src} alt="" />
-                      <span><small>0{index + 1}</small>{image.label}</span>
-                    </button>
-                  ))}
-                </div>
+                <button type="button" className="r3d-button r3d-button--light" onClick={() => setActiveTab('visual')}>Original renderni ochish <ArrowUpRight size={16} /></button>
               </div>
             )}
 
@@ -1399,8 +1361,6 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
                 <span>{isGlbMode ? '3 guruh · avto-fokus · R reset' : '1–6 blok tanlash · A avto-aylanish · R reset'}</span>
               </>
-            ) : activeTab === 'reference' ? (
-              <><p><ImageIcon size={14} /> HD me’moriy referenslar</p><span>3 ta ko‘rinish</span></>
             ) : (
               <><p><Grid3X3 size={14} /> Xonadon ustiga bosing · bloklar 3D maket bilan sinxron</p><span>AR 121 · BR 65 · JAMI 186</span></>
             )}
