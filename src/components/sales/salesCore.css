@@ -2085,6 +2085,8 @@
   --sc-line: #252925;
   --sc-line-strong: #30362f;
   gap: 12px;
+  max-width: 100%;
+  overflow-x: hidden;
   background: #0e100f;
 }
 
@@ -2324,13 +2326,12 @@
 }
 
 .sc-leads-page .sc-kanban {
-  display: grid;
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: 172px;
-  justify-content: start;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 6px;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   padding: 6px;
   overflow-x: auto;
@@ -2341,9 +2342,11 @@
 
 .sc-leads-page .sc-kanban-column {
   display: flex;
+  width: 172px;
   min-width: 0;
   min-height: 580px;
   height: clamp(580px, calc(100dvh - 174px), 1200px);
+  flex: 0 0 172px;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid #252925;
