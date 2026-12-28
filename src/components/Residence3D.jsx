@@ -409,8 +409,10 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const [drawingOpen, setDrawingOpen] = useState(false);
   const [drawingIndex, setDrawingIndex] = useState(0);
   const [localNotice, setLocalNotice] = useState('');
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const drawingTitleId = useId();
 
+  const isExpanded = focus || isNativeFullscreen;
   const isGlbMode = activeTab === '3d' && sourceMode === 'glb';
   const availableBlocks = useMemo(() => (
     isGlbMode ? glbBlocks : RESIDENCE_BLOCKS
@@ -498,6 +500,65 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       cameraTweenRef.current = pose;
     }
   }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (document.fullscreenElement === stage) {
+      try {
+        await document.exitFullscreen();
+      } catch (error) {
+        console.warn('TOVOQSOY fullscreen exit failed.', error);
+      }
+      if (focus) onToggleFocus?.();
+      return;
+    }
+    if (focus) {
+      onToggleFocus?.();
+      return;
+    }
+    onToggleFocus?.();
+    if (typeof stage.requestFullscreen !== 'function') return;
+    try {
+      await stage.requestFullscreen();
+    } catch {}
+  }, [focus, onToggleFocus]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    let resizeFrame = 0;
+    const handleFullscreenChange = () => {
+      setIsNativeFullscreen(Boolean(stage && document.fullscreenElement === stage));
+      window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(() => resizeRef.current?.());
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    handleFullscreenChange();
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      window.cancelAnimationFrame(resizeFrame);
+      if (stage && document.fullscreenElement === stage && typeof document.exitFullscreen === 'function') {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!focus || drawingOpen) return undefined;
+    let escapeTimer = 0;
+    const handleDocumentKeyDown = (event) => {
+      if (event.key !== 'Escape' || escapeTimer) return;
+      escapeTimer = window.setTimeout(() => {
+        escapeTimer = 0;
+        if (!document.fullscreenElement) onToggleFocus?.();
+      }, 0);
+    };
+    document.addEventListener('keydown', handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleDocumentKeyDown);
+      window.clearTimeout(escapeTimer);
+    };
+  }, [focus, drawingOpen, onToggleFocus]);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -1155,8 +1216,15 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             {exporting === 'site' ? <LoaderCircle className="r3d-spin" size={16} /> : <Download size={16} />}
             3D .GLB
           </button>
-          <button type="button" className="r3d-icon-button" onClick={onToggleFocus} aria-label={focus ? 'To‘liq ekrandan chiqish' : 'To‘liq ekran'} title={focus ? 'Kichraytirish' : 'To‘liq ekran'}>
-            {focus ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          <button
+            type="button"
+            className="r3d-icon-button"
+            onClick={toggleFullscreen}
+            aria-label={isExpanded ? 'To‘liq ekrandan chiqish' : 'To‘liq ekran'}
+            aria-pressed={isExpanded}
+            title={isExpanded ? 'Kichraytirish' : 'To‘liq ekran'}
+          >
+            {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
           </button>
         </div>
       </header>
@@ -1266,6 +1334,11 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                   <button type="button" onClick={() => applyPreset('aerial')} aria-label="Kamerani tiklash" title="Kamerani tiklash · R">
                     <RotateCcw size={16} />
                   </button>
+                  {isNativeFullscreen && (
+                    <button type="button" onClick={toggleFullscreen} aria-label="To‘liq ekrandan chiqish" aria-pressed="true" title="Kichraytirish">
+                      <Minimize2 size={16} />
+                    </button>
+                  )}
                 </div>
               </>
             )}

@@ -380,6 +380,15 @@
   box-shadow: 0 16px 42px rgba(20, 35, 28, .08), inset 0 1px rgba(255, 255, 255, .7);
 }
 
+.r3d-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+}
+
 .residence3d--focus .r3d-stage {
   height: calc(100dvh - 190px);
   max-height: none;
