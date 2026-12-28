@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assetUrl } from '../utils/assets.js';
 import { buildBuilding, buildSite, createModelResources, RESIDENCE_LEVELS } from './buildingParts.js';
 
@@ -15,6 +16,12 @@ const sharedBrDrawings = () => ({
 });
 
 const sharedBrPdf = assetUrl('/documents/1-albom-BR.pdf');
+export const ORIGINAL_RESIDENCE_MODEL_URL = assetUrl('/models/tovoqsoy-residence-v2.glb');
+export const ORIGINAL_RESIDENCE_GROUPS = Object.freeze([
+  Object.freeze({ id: '1', shortLabel: 'A', label: 'A-chap', groupName: 'Blok_A_chap' }),
+  Object.freeze({ id: '3', shortLabel: 'B', label: 'B-orqa', groupName: 'Blok_B_orqa' }),
+  Object.freeze({ id: '5', shortLabel: 'C', label: 'C-L-shakl', groupName: 'Blok_C_L_shakl' }),
+]);
 const PLATFORM_ID = 'residence-continuous-platform';
 const EPSILON = 1e-7;
 
@@ -276,9 +283,11 @@ export const RESIDENCE_BLOCKS = Object.freeze(layout.blocks.map((block) => Objec
 const SITE_LAYOUT = { ...layout, blocks: RESIDENCE_BLOCKS };
 
 function disposeModel(root, buildings) {
+  if (!root?.isObject3D) return;
   const geometries = new Set();
   const materials = new Set();
   const textures = new Set();
+  const images = new Set();
   root.traverse((object) => {
     if (object.isInstancedMesh) object.dispose();
     if (object.geometry) geometries.add(object.geometry);
@@ -291,11 +300,109 @@ function disposeModel(root, buildings) {
       });
     });
   });
-  textures.forEach((texture) => texture.dispose());
+  textures.forEach((texture) => {
+    const image = texture.source?.data ?? texture.image;
+    if (typeof image?.close === 'function') images.add(image);
+    texture.dispose();
+  });
+  images.forEach((image) => image.close());
   materials.forEach((material) => material.dispose());
   geometries.forEach((geometry) => geometry.dispose());
   root.clear();
   buildings.clear();
+}
+
+function serializeBounds(bounds) {
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  return {
+    min: bounds.min.toArray(),
+    max: bounds.max.toArray(),
+    size: size.toArray(),
+    center: center.toArray(),
+  };
+}
+
+export async function loadOriginalResidenceModel() {
+  const gltf = await new GLTFLoader().loadAsync(ORIGINAL_RESIDENCE_MODEL_URL);
+  const root = gltf.scene;
+  const buildings = new Map();
+
+  try {
+    if (!root?.isObject3D) throw new Error('Original GLB did not contain a THREE.Scene root.');
+    root.updateMatrixWorld(true);
+    const buildingBounds = new THREE.Box3();
+    const blocks = ORIGINAL_RESIDENCE_GROUPS.map((definition) => {
+      const group = root.getObjectByName(definition.groupName);
+      if (!group) throw new Error(`Original GLB group is missing: ${definition.groupName}`);
+      const bounds = new THREE.Box3().setFromObject(group);
+      if (bounds.isEmpty()) throw new Error(`Original GLB group has no geometry: ${definition.groupName}`);
+      const size = bounds.getSize(new THREE.Vector3());
+      const sourceBlock = RESIDENCE_BLOCKS.find((block) => block.id === definition.id);
+      group.userData.blockId = definition.id;
+      group.userData.glbGroupName = definition.groupName;
+      buildings.set(definition.id, group);
+      buildingBounds.union(bounds);
+      return {
+        ...sourceBlock,
+        ...definition,
+        width: size.x,
+        depth: size.z,
+        height: size.y,
+        dimensions: { width: size.x, depth: size.z, height: size.y },
+        dimensionsSource: 'Original GLB',
+        bounds: serializeBounds(bounds),
+      };
+    });
+
+    const bounds = new THREE.Box3().setFromObject(root);
+    if (bounds.isEmpty()) throw new Error('Original GLB scene has no renderable geometry.');
+    root.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+
+    const sourceCamera = gltf.cameras.find((camera) => camera.name === 'kamera') || root.getObjectByName('kamera');
+    const cameraPosition = sourceCamera?.isPerspectiveCamera
+      ? sourceCamera.getWorldPosition(new THREE.Vector3()).toArray()
+      : [-40.414344787597656, 106.45286560058594, 124.89288330078125];
+    const target = buildingBounds.getCenter(new THREE.Vector3());
+    root.userData = {
+      ...root.userData,
+      type: 'residence-model',
+      sourceMode: 'glb',
+      modelPurpose: 'original-glb',
+      units: 'meters',
+      upAxis: 'Y',
+      blockCount: blocks.length,
+      blockIds: blocks.map((block) => block.id),
+      bounds: serializeBounds(bounds),
+      buildingBounds: serializeBounds(buildingBounds),
+      residentialBounds: serializeBounds(bounds),
+      heroView: {
+        position: cameraPosition,
+        target: target.toArray(),
+        fov: sourceCamera?.isPerspectiveCamera ? sourceCamera.fov : THREE.MathUtils.radToDeg(0.5446891587068581),
+        near: sourceCamera?.isPerspectiveCamera ? sourceCamera.near : 0.1,
+        far: sourceCamera?.isPerspectiveCamera ? sourceCamera.far : 1000,
+        preservePosition: true,
+        padding: 1.02,
+      },
+    };
+
+    return {
+      root,
+      buildings,
+      blocks,
+      bounds,
+      cameras: gltf.cameras,
+      dispose: () => disposeModel(root, buildings),
+    };
+  } catch (error) {
+    disposeModel(root, buildings);
+    throw error;
+  }
 }
 
 export function createResidenceModel() {

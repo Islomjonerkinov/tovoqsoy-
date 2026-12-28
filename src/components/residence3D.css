@@ -672,6 +672,16 @@
   gap: 5px;
 }
 
+.r3d-building-buttons--glb {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 570px;
+  margin: 0 auto;
+}
+
+.r3d-building-buttons--glb button strong {
+  display: block;
+}
+
 .r3d-building-buttons button {
   display: flex;
   min-width: 0;
@@ -724,6 +734,36 @@
   font-weight: 650;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.r3d-model-status {
+  position: absolute;
+  z-index: 4;
+  top: 57px;
+  left: 18px;
+  display: inline-flex;
+  max-width: calc(100% - 36px);
+  min-height: 30px;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, .78);
+  border-radius: 7px;
+  color: #53635b;
+  background: rgba(248, 250, 249, .9);
+  box-shadow: 0 5px 20px rgba(33, 48, 41, .08);
+  backdrop-filter: blur(14px);
+  pointer-events: none;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.r3d-model-status > svg {
+  flex: 0 0 auto;
+}
+
+.r3d-model-status--error {
+  color: #806538;
 }
 
 .r3d-stage-controls {
@@ -2525,6 +2565,10 @@
   }
 
   .r3d-tabs button svg {
+    display: none;
+  }
+
+  .r3d-building-buttons--glb button strong {
     display: none;
   }
 

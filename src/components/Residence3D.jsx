@@ -29,7 +29,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
+import { createResidenceModel, loadOriginalResidenceModel, RESIDENCE_BLOCKS } from '../three/ResidenceModel';
 import { assetUrl } from '../utils/assets';
 import ResidenceChess from './ResidenceChess';
 import ResidenceVisual from './ResidenceVisual';
@@ -272,7 +272,8 @@ function getCameraPose(preset, bounds, camera, heroView) {
   }
 
   const offset = position.sub(target);
-  if (camera && preset !== 'courtyard') {
+  const preserveHeroPosition = preset === 'aerial' && heroView?.preservePosition && hasHeroPosition;
+  if (camera && preset !== 'courtyard' && !preserveHeroPosition) {
     const padding = preset === 'aerial'
       ? THREE.MathUtils.clamp((Number(heroView?.padding) || 1.02) * 0.98, 0.98, 1.03)
       : 1.04;
@@ -391,6 +392,10 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const localToastTimerRef = useRef(null);
   const [status, setStatus] = useState('loading');
   const [errorMessage, setErrorMessage] = useState('');
+  const [sourceMode, setSourceMode] = useState('procedural');
+  const [glbLoadStatus, setGlbLoadStatus] = useState('loading');
+  const [glbBlocks, setGlbBlocks] = useState([]);
+  const [modelRevision, setModelRevision] = useState(0);
   const [selectedId, setSelectedId] = useState('1');
   const [hoveredId, setHoveredId] = useState(null);
   const [activePreset, setActivePreset] = useState('aerial');
@@ -406,12 +411,16 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const [localNotice, setLocalNotice] = useState('');
   const drawingTitleId = useId();
 
+  const isGlbMode = activeTab === '3d' && sourceMode === 'glb';
+  const availableBlocks = useMemo(() => (
+    isGlbMode ? glbBlocks : RESIDENCE_BLOCKS
+  ), [isGlbMode, glbBlocks]);
   const selectedBlock = useMemo(() => (
-    RESIDENCE_BLOCKS.find((block) => getBlockKey(block) === String(selectedId)) || null
-  ), [selectedId]);
+    availableBlocks.find((block) => getBlockKey(block) === String(selectedId)) || null
+  ), [availableBlocks, selectedId]);
   const hoveredBlock = useMemo(() => (
-    RESIDENCE_BLOCKS.find((block) => getBlockKey(block) === String(hoveredId)) || null
-  ), [hoveredId]);
+    availableBlocks.find((block) => getBlockKey(block) === String(hoveredId)) || null
+  ), [availableBlocks, hoveredId]);
   const selectedDrawings = useMemo(() => {
     if (!selectedBlock) return [];
     const drawings = getBlockDrawings(selectedBlock);
@@ -443,6 +452,29 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
   const selectBlock = useCallback((blockId) => {
     setSelectedId(String(blockId));
     setDrawingOpen(false);
+    const root = modelRootRef.current;
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (root?.userData?.sourceMode !== 'glb' || !camera || !controls) return;
+    const group = findBlockGroup(root, blockId);
+    if (!group) return;
+    const bounds = new THREE.Box3().setFromObject(group);
+    if (bounds.isEmpty()) return;
+    const target = bounds.getCenter(new THREE.Vector3());
+    const offset = camera.position.clone().sub(controls.target);
+    if (offset.lengthSq() < 0.001) offset.set(1, 0.8, 1);
+    offset.copy(fitBoundsToCamera(bounds, target, offset, camera, 1.22));
+    const pose = { position: target.clone().add(offset), target };
+    setActivePreset(null);
+    setAutoRotate(false);
+    if (reducedMotionRef.current) {
+      cameraTweenRef.current = null;
+      camera.position.copy(pose.position);
+      controls.target.copy(pose.target);
+      controls.update();
+    } else {
+      cameraTweenRef.current = pose;
+    }
   }, []);
 
   const selectChessBlock = useCallback((blockId) => {
@@ -503,12 +535,18 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
     if (!canvas || !stage) return undefined;
     setStatus('loading');
     setErrorMessage('');
+    setSourceMode('procedural');
+    setGlbLoadStatus('loading');
+    setGlbBlocks([]);
 
     let renderer;
     let controls;
     let scene;
     let environmentTarget;
     let renderPipeline;
+    let createdModel;
+    let proceduralRoot;
+    let originalModel;
     let disposeCreatedModel;
     let pickTargets = [];
     let animationFrame = 0;
@@ -586,7 +624,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
         let object = hit.object;
         while (object && object !== root) {
           const blockId = readObjectBlockId(object);
-          if (blockId !== null && RESIDENCE_BLOCKS.some((block) => getBlockKey(block) === blockId)) return blockId;
+          if (blockId !== null && pickTargets.includes(object)) return blockId;
           object = object.parent;
         }
       }
@@ -711,41 +749,48 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       frontFill.position.set(24, 30, 86);
       scene.add(frontFill);
 
-      const createdModel = createResidenceModel();
+      createdModel = createResidenceModel();
       const root = createdModel?.isObject3D
         ? createdModel
         : createdModel?.root || createdModel?.group || createdModel?.scene || createdModel?.model;
       if (!root?.isObject3D) throw new Error('Residence model did not return a THREE.Object3D root.');
+      proceduralRoot = root;
       disposeCreatedModel = typeof createdModel?.dispose === 'function' ? createdModel.dispose : null;
       modelRootRef.current = root;
-      heroViewRef.current = root.userData?.heroView ?? null;
       scene.add(root);
       pickTargets = RESIDENCE_BLOCKS.map((block) => findBlockGroup(root, getBlockKey(block))).filter(Boolean);
 
-      const bounds = getResidentialBounds(root) || getBuildingsBounds(root);
-      boundsRef.current = bounds;
-      const heroView = heroViewRef.current;
-      const modelSize = bounds.getSize(new THREE.Vector3());
-      const modelCenter = bounds.getCenter(new THREE.Vector3());
-      const modelDiameter = Math.max(modelSize.length(), 45);
-      const shadowSpan = Math.max(modelSize.x, modelSize.z) * 0.72;
-      sun.target.position.set(modelCenter.x, 0, modelCenter.z);
-      sun.position.copy(sun.target.position).add(
-        new THREE.Vector3(-0.58, 0.96, 0.72).normalize().multiplyScalar(modelDiameter * 1.25),
-      );
-      sun.shadow.camera.left = -shadowSpan;
-      sun.shadow.camera.right = shadowSpan;
-      sun.shadow.camera.top = shadowSpan;
-      sun.shadow.camera.bottom = -shadowSpan;
-      sun.shadow.camera.far = modelDiameter * 3;
-      sun.shadow.camera.updateProjectionMatrix();
-      controls.maxDistance = Math.max(210, modelDiameter * 4);
-      if (Number.isFinite(heroView?.fov)) camera.fov = heroView.fov;
-      if (Number.isFinite(heroView?.near)) camera.near = heroView.near;
-      camera.far = Math.max(Number.isFinite(heroView?.far) ? heroView.far : 600, modelDiameter * 8);
-      scene.fog.near = Math.max(150, modelDiameter * 1.4);
-      scene.fog.far = Math.max(340, modelDiameter * 4.5);
-      camera.updateProjectionMatrix();
+      const updateModelMetrics = (nextRoot) => {
+        nextRoot.updateWorldMatrix(true, true);
+        const nextBounds = getResidentialBounds(nextRoot) || getBuildingsBounds(nextRoot);
+        const nextHeroView = nextRoot.userData?.heroView ?? null;
+        boundsRef.current = nextBounds;
+        heroViewRef.current = nextHeroView;
+        const modelSize = nextBounds.getSize(new THREE.Vector3());
+        const modelCenter = nextBounds.getCenter(new THREE.Vector3());
+        const modelDiameter = Math.max(modelSize.length(), 45);
+        const shadowSpan = Math.max(modelSize.x, modelSize.z) * 0.72;
+        sun.target.position.set(modelCenter.x, modelCenter.y, modelCenter.z);
+        sun.position.copy(sun.target.position).add(
+          new THREE.Vector3(-0.58, 0.96, 0.72).normalize().multiplyScalar(modelDiameter * 1.25),
+        );
+        sun.shadow.camera.left = -shadowSpan;
+        sun.shadow.camera.right = shadowSpan;
+        sun.shadow.camera.top = shadowSpan;
+        sun.shadow.camera.bottom = -shadowSpan;
+        sun.shadow.camera.far = modelDiameter * 3;
+        sun.shadow.camera.updateProjectionMatrix();
+        controls.minDistance = Math.max(1, modelDiameter * 0.025);
+        controls.maxDistance = Math.max(210, modelDiameter * 4);
+        if (Number.isFinite(nextHeroView?.fov)) camera.fov = nextHeroView.fov;
+        if (Number.isFinite(nextHeroView?.near)) camera.near = nextHeroView.near;
+        camera.far = Math.max(Number.isFinite(nextHeroView?.far) ? nextHeroView.far : 600, modelDiameter * 8);
+        scene.fog.near = Math.max(150, modelDiameter * 1.4);
+        scene.fog.far = Math.max(340, modelDiameter * 4.5);
+        camera.updateProjectionMatrix();
+        return { bounds: nextBounds, heroView: nextHeroView };
+      };
+      const { bounds, heroView } = updateModelMetrics(root);
 
       const resize = () => {
         if (disposed) return;
@@ -818,7 +863,61 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       };
       renderScene();
       setStatus('ready');
+      setModelRevision((revision) => revision + 1);
       resumeRenderingRef.current();
+
+      loadOriginalResidenceModel()
+        .then((loadedModel) => {
+          if (disposed) {
+            loadedModel.dispose();
+            return;
+          }
+          originalModel = loadedModel;
+          try {
+            const glbRoot = loadedModel.root;
+            scene.add(glbRoot);
+            modelRootRef.current = glbRoot;
+            const nextMetrics = updateModelMetrics(glbRoot);
+            pickTargets = loadedModel.blocks
+              .map((block) => findBlockGroup(glbRoot, getBlockKey(block)))
+              .filter(Boolean);
+            const nextPose = getCameraPose('aerial', nextMetrics.bounds, camera, nextMetrics.heroView);
+            cameraTweenRef.current = null;
+            camera.position.copy(nextPose.position);
+            controls.target.copy(nextPose.target);
+            controls.update();
+            scene.remove(proceduralRoot);
+            renderer.shadowMap.needsUpdate = true;
+            updateHovered(null);
+            setAutoRotate(false);
+            setActivePreset('aerial');
+            setGlbBlocks(loadedModel.blocks);
+            setSelectedId((current) => (
+              loadedModel.blocks.some((block) => getBlockKey(block) === String(current)) ? current : '1'
+            ));
+            setSourceMode('glb');
+            setGlbLoadStatus('ready');
+            setModelRevision((revision) => revision + 1);
+            renderScene();
+          } catch (error) {
+            scene.remove(loadedModel.root);
+            loadedModel.dispose();
+            originalModel = null;
+            if (!proceduralRoot.parent) scene.add(proceduralRoot);
+            modelRootRef.current = proceduralRoot;
+            pickTargets = RESIDENCE_BLOCKS.map((block) => findBlockGroup(proceduralRoot, getBlockKey(block))).filter(Boolean);
+            updateModelMetrics(proceduralRoot);
+            throw error;
+          }
+        })
+        .catch((error) => {
+          if (disposed) return;
+          console.warn('TOVOQSOY original GLB could not be loaded; procedural fallback remains active.', error);
+          setGlbLoadStatus('error');
+          setSourceMode('procedural');
+          setGlbBlocks([]);
+          setModelRevision((revision) => revision + 1);
+        });
     } catch (error) {
       console.error('TOVOQSOY WebGL viewer initialization failed:', error);
       setErrorMessage('WebGL ishga tushmadi. Brauzerda hardware acceleration yoqilganini tekshiring; loyihani HD renderlarda ko‘rishda davom etishingiz mumkin.');
@@ -843,10 +942,18 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       canvas.removeEventListener('pointerleave', handlePointerLeave);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-      const modelRoot = modelRootRef.current;
-      if (modelRoot && disposeCreatedModel) {
-        scene?.remove(modelRoot);
-        disposeCreatedModel();
+      if (proceduralRoot) {
+        scene?.remove(proceduralRoot);
+        if (disposeCreatedModel) disposeCreatedModel();
+        else {
+          disposeScene(proceduralRoot);
+          proceduralRoot.clear();
+        }
+      }
+      if (originalModel) {
+        scene?.remove(originalModel.root);
+        originalModel.dispose();
+        originalModel = null;
       }
       disablePostProcessing();
       if (scene) {
@@ -887,7 +994,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       helper.geometry.dispose();
       helper.material.dispose();
     };
-  }, [selectedId, status]);
+  }, [selectedId, status, modelRevision]);
 
   useEffect(() => {
     if (!drawingOpen) return undefined;
@@ -953,7 +1060,9 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
       const exporter = new GLTFExporter();
       const data = await exporter.parseAsync(exportTarget, { binary: true, onlyVisible: true });
       exportTarget.clear();
-      const suffix = scope === 'block' ? `${getBlockNumber(selectedBlock)}-blok` : 'umumiy-maket';
+      const suffix = scope === 'block'
+        ? (isGlbMode ? selectedBlock.label.toLowerCase() : `${getBlockNumber(selectedBlock)}-blok`)
+        : (isGlbMode ? 'original-glb' : 'umumiy-maket');
       downloadGlb(data, `tovoqsoy-${suffix}.glb`);
       notify(scope === 'block' ? `${getBlockName(selectedBlock)} GLB faylga eksport qilindi.` : 'Umumiy 3D maket GLB faylga eksport qilindi.');
     } catch (error) {
@@ -971,7 +1080,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
 
   const handleCanvasKeyDown = (event) => {
     const keyboardBlock = /^[1-6]$/.test(event.key)
-      ? RESIDENCE_BLOCKS.find((block) => getBlockNumber(block) === event.key)
+      ? availableBlocks.find((block) => getBlockNumber(block) === event.key)
       : null;
     if (keyboardBlock) {
       event.preventDefault();
@@ -1003,9 +1112,13 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
 
   const width = getBlockDimension(selectedBlock, 'width');
   const depth = getBlockDimension(selectedBlock, 'depth');
-  const dimensions = width && depth ? `${formatMetric(width)} × ${formatMetric(depth)} m` : 'AR chizma asosida';
+  const height = getBlockDimension(selectedBlock, 'height');
+  const dimensions = isGlbMode && [width, depth, height].every(Number.isFinite)
+    ? `${formatMetric(width)} × ${formatMetric(depth)} × ${formatMetric(height)} m`
+    : width && depth ? `${formatMetric(width)} × ${formatMetric(depth)} m` : 'AR chizma asosida';
   const hasAr = hasArSource(selectedBlock);
   const blockNumber = getBlockNumber(selectedBlock);
+  const blockBadge = isGlbMode ? selectedBlock?.shortLabel || blockNumber : blockNumber.padStart(2, '0');
   const footprintArea = getFootprintArea(selectedBlock);
   const floorCount = hasAr
     ? selectedBlock?.floors ?? selectedBlock?.floorCount ?? 5
@@ -1025,11 +1138,13 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           <div>
             <span className="r3d-eyebrow">TOVOQSOY RESIDENCE · INTERACTIVE MASTERPLAN</span>
             <h1>Makonni har tomondan kashf eting.</h1>
-            <p>Interaktiv WebGL 3D · 1–4 AR o‘lcham / 5–6 BR footprint · Original render alohida tabda</p>
+            <p>{isGlbMode
+              ? 'Original GLB · 3 bino guruhi · original material/texture · Original render alohida tabda'
+              : 'Interaktiv WebGL 3D · 1–4 AR o‘lcham / 5–6 BR footprint · Original render alohida tabda'}</p>
           </div>
         </div>
         <div className="r3d-header-actions">
-          {activeTab === '3d' && <span className="r3d-live-badge"><i /> REAL-TIME 3D</span>}
+          {activeTab === '3d' && <span className="r3d-live-badge"><i /> {isGlbMode ? 'ORIGINAL GLB' : 'REAL-TIME 3D'}</span>}
           <button
             type="button"
             className="r3d-button r3d-button--quiet"
@@ -1101,14 +1216,14 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             {activeTab === '3d' && status === 'ready' && (
               <>
                 <div className="r3d-stage-topline">
-                  <span className="r3d-scene-label"><Layers size={14} /> {COURTYARD_LAYOUT_LABEL}</span>
+                  <span className="r3d-scene-label"><Layers size={14} /> {isGlbMode ? 'ORIGINAL GLB · 3 GURUH' : COURTYARD_LAYOUT_LABEL}</span>
                   <span className={`r3d-hover-label ${hoveredBlock ? 'is-visible' : ''}`}>
                     {hoveredBlock ? `${getBlockName(hoveredBlock)} · tanlash uchun bosing` : 'Binoni tanlang'}
                   </span>
                 </div>
-                <div className="r3d-building-selector" aria-label="1–6 bloklarni tanlash">
-                  <div className="r3d-building-buttons">
-                    {RESIDENCE_BLOCKS.map((block) => {
+                <div className="r3d-building-selector" aria-label={isGlbMode ? 'Original GLB guruhlarini tanlash' : '1–6 bloklarni tanlash'}>
+                  <div className={`r3d-building-buttons ${isGlbMode ? 'r3d-building-buttons--glb' : ''}`}>
+                    {availableBlocks.map((block) => {
                       const key = getBlockKey(block);
                       const number = getBlockNumber(block);
                       return (
@@ -1121,13 +1236,21 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                           aria-label={getBlockName(block)}
                           onClick={() => selectBlock(block.id ?? block.blockId)}
                         >
-                          <span>{number}</span>
+                          <span>{isGlbMode ? block.shortLabel : number}</span>
                           <strong>{getBlockName(block)}</strong>
                         </button>
                       );
                     })}
                   </div>
                 </div>
+                {glbLoadStatus !== 'ready' && (
+                  <div className={`r3d-model-status r3d-model-status--${glbLoadStatus}`} role={glbLoadStatus === 'error' ? 'alert' : 'status'}>
+                    {glbLoadStatus === 'loading' ? <LoaderCircle className="r3d-spin" size={14} /> : <Info size={14} />}
+                    <span>{glbLoadStatus === 'loading'
+                      ? 'Original GLB yuklanmoqda · protsedural maket faol'
+                      : 'Original GLB yuklanmadi · protsedural fallback faol'}</span>
+                  </div>
+                )}
                 <div className="r3d-stage-controls">
                   <button
                     type="button"
@@ -1201,7 +1324,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
             ) : activeTab === '3d' ? (
               <>
                 <p id="r3d-canvas-instructions"><MousePointer2 size={14} /> Aylantirish: chap tugma · Surish: o‘ng tugma · Masshtab: g‘ildirak</p>
-                <span>1–6 blok tanlash · A avto-aylanish · R reset</span>
+                <span>{isGlbMode ? '3 guruh · avto-fokus · R reset' : '1–6 blok tanlash · A avto-aylanish · R reset'}</span>
               </>
             ) : activeTab === 'reference' ? (
               <><p><ImageIcon size={14} /> HD me’moriy referenslar</p><span>3 ta ko‘rinish</span></>
@@ -1215,33 +1338,48 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
           {selectedBlock ? (
             <>
               <div className="r3d-selection-heading">
-                <span className="r3d-selection-number">{blockNumber.padStart(2, '0')}</span>
-                <div><span>TANLANGAN BINO</span><h2>{getBlockName(selectedBlock)}</h2></div>
+                <span className="r3d-selection-number">{blockBadge}</span>
+                <div><span>{isGlbMode ? 'ORIGINAL GLB · TANLANGAN GURUH' : 'TANLANGAN BINO'}</span><h2>{getBlockName(selectedBlock)}</h2></div>
                 <span className="r3d-selected-dot" />
               </div>
-              <p className="r3d-selection-description">{hasAr
-                ? 'Oq vertikal ramkalar, baland oynalar, to‘q fasad akcentlari va hovli manzarali balkonlar. AR gabaritlar hujjat asosida saqlangan.'
-                : 'BR bosh rejasidagi blok footprint maydoni asosida, oq fasad, kichik hip tom va hovli hajmi vizual talqin qilingan.'}</p>
+              <p className="r3d-selection-description">{isGlbMode
+                ? 'Original GLB’dagi bino guruhi. Geometriya, material va texture’lar manba fayldan o‘zgartirilmagan holda ishlatiladi.'
+                : hasAr
+                  ? 'Oq vertikal ramkalar, baland oynalar, to‘q fasad akcentlari va hovli manzarali balkonlar. AR gabaritlar hujjat asosida saqlangan.'
+                  : 'BR bosh rejasidagi blok footprint maydoni asosida, oq fasad, kichik hip tom va hovli hajmi vizual talqin qilingan.'}</p>
               <div className="r3d-selection-layout">
                 <Layers size={14} />
-                <p><strong>{COURTYARD_LAYOUT_LABEL}</strong><span>{COURTYARD_LAYOUT_DESCRIPTION}</span></p>
+                <p><strong>{isGlbMode ? 'A-CHAP · B-ORQA · C-L-SHAKL' : COURTYARD_LAYOUT_LABEL}</strong><span>{isGlbMode
+                  ? 'TOVOQSOY_Residence · 3 ta original tanlanadigan guruh'
+                  : COURTYARD_LAYOUT_DESCRIPTION}</span></p>
               </div>
-              <dl className="r3d-block-stats">
-                <div>
-                  <dt>{hasAr ? 'Qavatlar' : 'Qavatlar · vizual talqin'}</dt>
-                  <dd>{floorCount} qavat{unconfirmedTableFloorCount !== null && <small>BR jadvalidagi “{unconfirmedTableFloorCount}” yozuvi tasdiqlanmagan</small>}</dd>
-                </div>
-                <div><dt>Tipik qavat</dt><dd>{typicalUnits === '—' ? '—' : `${typicalUnits} xonadon`}</dd></div>
-                <div className="is-wide">
-                  <dt>{hasAr ? 'AR aniq o‘lcham' : 'BR footprint maydoni'}</dt>
-                  <dd>
-                    {hasAr ? dimensions : footprintArea !== null ? `${formatMetric(footprintArea)} m²` : 'BR jadvali asosida'}
-                    {!hasAr && <small>Blok hajmi va gabaritlari vizual interpretatsiya</small>}
-                  </dd>
-                </div>
-                <div><dt>{hasAr ? 'Tom belgisi' : 'Tom · vizual'}</dt><dd>{!hasAr && '~'}{hasAr && '+'}{formatMetric(roofElevation)} m</dd></div>
-                <div><dt>{hasAr ? '1-qavat' : '1-qavat · vizual'}</dt><dd>{!hasAr && '~'}{hasAr && '+'}{formatMetric(groundElevation)} m</dd></div>
-              </dl>
+              {isGlbMode ? (
+                <dl className="r3d-block-stats">
+                  <div><dt>Model manbasi</dt><dd>Original GLB</dd></div>
+                  <div><dt>Original guruh</dt><dd>{selectedBlock.groupName}</dd></div>
+                  <div className="is-wide">
+                    <dt>Haqiqiy gabarit · X × Z × Y</dt>
+                    <dd>{dimensions}<small>Tanlangan guruhning world-space Box3 bounds o‘lchami</small></dd>
+                  </div>
+                </dl>
+              ) : (
+                <dl className="r3d-block-stats">
+                  <div>
+                    <dt>{hasAr ? 'Qavatlar' : 'Qavatlar · vizual talqin'}</dt>
+                    <dd>{floorCount} qavat{unconfirmedTableFloorCount !== null && <small>BR jadvalidagi “{unconfirmedTableFloorCount}” yozuvi tasdiqlanmagan</small>}</dd>
+                  </div>
+                  <div><dt>Tipik qavat</dt><dd>{typicalUnits === '—' ? '—' : `${typicalUnits} xonadon`}</dd></div>
+                  <div className="is-wide">
+                    <dt>{hasAr ? 'AR aniq o‘lcham' : 'BR footprint maydoni'}</dt>
+                    <dd>
+                      {hasAr ? dimensions : footprintArea !== null ? `${formatMetric(footprintArea)} m²` : 'BR jadvali asosida'}
+                      {!hasAr && <small>Blok hajmi va gabaritlari vizual interpretatsiya</small>}
+                    </dd>
+                  </div>
+                  <div><dt>{hasAr ? 'Tom belgisi' : 'Tom · vizual'}</dt><dd>{!hasAr && '~'}{hasAr && '+'}{formatMetric(roofElevation)} m</dd></div>
+                  <div><dt>{hasAr ? '1-qavat' : '1-qavat · vizual'}</dt><dd>{!hasAr && '~'}{hasAr && '+'}{formatMetric(groundElevation)} m</dd></div>
+                </dl>
+              )}
               <div className="r3d-selection-actions">
                 <button type="button" className="r3d-button r3d-button--primary" onClick={() => onOpenShowroom?.(selectedBlock.id ?? selectedBlock.blockId)} disabled={!onOpenShowroom}>
                   <Building2 size={17} /> Xonadonlarni ko‘rish <ArrowUpRight size={16} />
@@ -1254,7 +1392,7 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
                 </a>
                 <button type="button" className="r3d-button r3d-button--download" onClick={() => exportModel('block')} disabled={activeTab !== '3d' || status !== 'ready' || Boolean(exporting)}>
                   {exporting === 'block' ? <LoaderCircle className="r3d-spin" size={16} /> : <Download size={16} />}
-                  {exporting === 'block' ? 'Eksport qilinmoqda…' : 'Tanlangan blok · .GLB'}
+                  {exporting === 'block' ? 'Eksport qilinmoqda…' : isGlbMode ? 'Tanlangan guruh · .GLB' : 'Tanlangan blok · .GLB'}
                 </button>
               </div>
             </>
@@ -1266,11 +1404,13 @@ export default function Residence3D({ showToast, onOpenShowroom, focus = false, 
               <p>Blokni 3D maketda bosing yoki pastdagi raqamlangan tugmalardan foydalaning.</p>
             </div>
           )}
-          <div className="r3d-model-note"><Info size={15} /><p><strong>{activeTab === 'visual' ? '100% original render' : 'Demonstratsiya · BIM emas'}</strong>{activeTab === 'visual'
+          <div className="r3d-model-note"><Info size={15} /><p><strong>{activeTab === 'visual' ? '100% original render' : isGlbMode ? 'Original GLB' : 'Demonstratsiya · BIM emas'}</strong>{activeTab === 'visual'
             ? 'Oq canvasdagi tasvir original render. WebGL taqribiy geometriyasi va materiallari alohida “3D maket” tabida ko‘rsatiladi.'
-            : hasAr
-              ? '1–4 bloklarning AR o‘lchamlari hujjatdan. Joylashuv geometriyasi va mayda detallar vizual interpretatsiya.'
-              : '5–6 bloklarda BR footprint maydoni hujjatdan. Qavat soni, gabaritlar va bino detallari vizual talqin.'}</p></div>
+            : isGlbMode
+              ? 'Original geometriya, 38 material va 10 embedded texture ishlatiladi. Guruh o‘lchamlari real model bounds’dan hisoblanadi.'
+              : hasAr
+                ? '1–4 bloklarning AR o‘lchamlari hujjatdan. Joylashuv geometriyasi va mayda detallar vizual interpretatsiya.'
+                : '5–6 bloklarda BR footprint maydoni hujjatdan. Qavat soni, gabaritlar va bino detallari vizual talqin.'}</p></div>
         </aside>
       </div>
 
